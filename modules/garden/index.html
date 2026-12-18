@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 视图切换要用的静态素材：提前取字体和切图，避免首次切视图时才解码（路径跟随 BASE_PATH） -->
+    <link rel="preload" as="image" href="%BASE_URL%assets/contact-bg-baked.webp" />
+    <link rel="preload" as="image" href="%BASE_URL%assets/aurora.png" />
+    <link rel="preload" as="font" type="font/woff2" href="%BASE_URL%assets/fonts/great-vibes.woff2" crossorigin />
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="%BASE_URL%favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png" />
+    <meta name="theme-color" content="#050f1f" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="READIO — B-side. 一片会呼吸的浅海，和一个信息安全本科生的自我介绍。" />
+    <title>READIO</title>
+    <!-- 首屏防白闪：在 CSS 加载前就把底色刷上，和 index.css 的 abyss 同色 -->
+    <style>
+      html,
+      body {
+        background: #050f1f;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

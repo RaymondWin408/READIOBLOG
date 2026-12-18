@@ -1,0 +1,2278 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+
+    /* 海洋背景的三层调色。全部走 CSS 变量：在 DevTools 里改这几个值就能预览，
+       JS 侧不硬编码任何数值（OceanBackground 只引用类名，见 src/index.css 末尾）。 */
+    --ocean-dim: 0.045; /* 整片海水压暗强度，0 = 原样，1 = 全黑（对照 海洋效果.mp4 的明亮浅滩） */
+    --ocean-glimmer: 0.11; /* 光线色 #5ccfc6 叠加透明度 */
+    --ocean-fade-top: 12%; /* 顶部渐隐 */
+    --ocean-fade-mid: 2%; /* 中段（几乎透明，让海水透出来） */
+    --ocean-fade-bottom: 30%; /* 底部渐隐 */
+  }
+
+  html {
+    /* 平滑滚动交给 scrollIntoView({behavior:'smooth'})，这里不设 scroll-behavior，
+       避免和沉浸模式的 overflow:hidden 抢滚动状态 */
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-abyss text-white antialiased;
+    margin: 0;
+    font-feature-settings: 'cv11', 'ss01';
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: rgba(92, 207, 198, 0.28);
+    color: #fff;
+  }
+
+  /* 全局不要任何滚动条/侧面指示条：滚动照常可用，只是不画条 */
+  html,
+  body {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    overscroll-behavior: none;
+  }
+  [data-view-scroll] {
+    overscroll-behavior: contain;
+  }
+  ::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  :focus-visible {
+    outline: 1px solid rgba(92, 207, 198, 0.8);
+    outline-offset: 3px;
+  }
+}
+
+@layer utilities {
+  /* 沉浸模式下正文淡出，见 AboutPage 的 data-immersive */
+  .text-shadow-none {
+    text-shadow: none;
+  }
+}
+
+/* 首屏过渡：OceanBackground 挂载前用纯色兜底，不留白屏 */
+#root {
+  min-height: 100vh;
+}
+
+/* ---- 手写签名体（自托管，OFL） ---- */
+@font-face {
+  font-family: 'Readio Script';
+  src: url('/assets/fonts/great-vibes.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.signature {
+  font-family: 'Readio Script', 'Segoe Script', 'Ink Free', cursive;
+  transform: rotate(-2deg);
+  text-shadow: 0 2px 22px rgba(255, 255, 255, 0.18);
+}
+
+/* ---- 控制面板毛玻璃 ----
+   不用 backdrop-filter（全屏 WebGL 下会把 fixed 浮层裁掉/掉帧，见 EXTENDING 7）：
+   高 alpha 深蓝底 + 顶部内高光 + 极轻噪点渐变，模拟磨砂玻璃。 */
+.panel-glass {
+  background:
+    linear-gradient(180deg, rgba(12, 23, 36, 0.80) 0%, rgba(7, 14, 23, 0.78) 100%),
+    radial-gradient(120% 40% at 50% 0%, rgba(92, 207, 198, 0.08), transparent 70%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 40px rgba(92, 207, 198, 0.04);
+}
+
+/* 面板滑杆：细轨 + 青色已选段，thumb 带内高光 */
+.panel-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+.panel-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(92, 207, 198, 0.55), rgba(255, 255, 255, 0.14));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.panel-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border-radius: 999px;
+  background: #d9fbf6;
+  box-shadow:
+    0 0 0 1px rgba(92, 207, 198, 0.8),
+    0 0 12px rgba(92, 207, 198, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.panel-range::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.panel-range::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 1px solid rgba(92, 207, 198, 0.8);
+  border-radius: 999px;
+  background: #d9fbf6;
+}
+
+/* ---- Home 玻璃品牌方块（两层 squircle：品牌色斜片 + 品牌色玻璃正面） ---- */
+.icon-tile {
+  isolation: isolate;
+  perspective: 420px;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* 品牌图形：极轻投影把白色图形从亮品牌色上托起来，不改色相 */
+.icon-glyph {
+  filter: drop-shadow(0 1px 1.5px rgba(4, 7, 12, 0.5));
+}
+.icon-tile-front-light .icon-glyph {
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.28));
+}
+.icon-tile:hover {
+  transform: translateY(-3px);
+}
+.icon-tile-back {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 15px;
+  transform: translate(4px, -3px) rotate(-8deg) scale(1);
+  filter: brightness(0.86) saturate(1.06);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* hover：后片往外张开一点，像两张片子被拨开 */
+.icon-tile:hover .icon-tile-back {
+  transform: translate(4px, -1px) rotate(-9deg) scale(1.03);
+}
+.icon-tile-front {
+  position: absolute;
+  inset: 2%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-top-color: rgba(255, 255, 255, 0.42);
+  border-radius: 10px;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -12px 18px -14px rgba(0, 0, 0, 0.58),
+    0 10px 20px -14px rgba(0, 0, 0, 0.95);
+  transition: border-color 200ms, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* 底部一道斜切暗楔：正面玻璃的下半部被压暗 */
+.icon-tile-front::after {
+  content: '';
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  bottom: -52%;
+  height: 76%;
+  background: radial-gradient(58% 100% at 50% 0%, rgba(0, 0, 0, 0.34), transparent 74%);
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+/* hover：高光斜着扫过一遍 */
+.icon-tile-sheen {
+  position: absolute;
+  inset: -30% -60%;
+  z-index: 1;
+  background: linear-gradient(
+    104deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.44) 47%,
+    rgba(255, 255, 255, 0.62) 51%,
+    rgba(255, 255, 255, 0.14) 58%,
+    transparent 66%
+  );
+  transform: translateX(-118%);
+  opacity: 0;
+  will-change: transform;
+  pointer-events: none;
+}
+.icon-tile:hover .icon-tile-sheen {
+  animation: tile-sheen 560ms cubic-bezier(0.3, 0.85, 0.35, 1) 1 both;
+}
+@keyframes tile-sheen {
+  0% {
+    transform: translateX(-118%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(118%);
+    opacity: 0;
+  }
+}
+.icon-tile:hover .icon-tile-front {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+.icon-tile:active {
+  transform: translateY(-1px) scale(0.955);
+}
+.icon-tile:active .icon-tile-front {
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(0.99);
+}
+.icon-tile-front-light {
+  color: #171a1f;
+  border-color: rgba(255, 255, 255, 0.7);
+  background: linear-gradient(180deg, #fbfcfe 0%, #e6eaf0 58%, #cfd5df 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -10px 16px -12px rgba(0, 0, 0, 0.32),
+    0 10px 22px -12px rgba(0, 0, 0, 0.95);
+}
+.icon-tile-label {
+  position: absolute;
+  left: 50%;
+  top: -26px;
+  z-index: 3;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(6, 10, 16, 0.82);
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.9);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 180ms ease-out, transform 180ms ease-out;
+  pointer-events: none;
+}
+.icon-tile:hover .icon-tile-label,
+.icon-tile:focus-visible .icon-tile-label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 终端光标：矩形闪烁，步进而不是渐隐 */
+.caret-blink {
+  animation: caret-blink 1.05s steps(1, end) infinite;
+}
+@keyframes caret-blink {
+  0%,
+  46% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 引言左侧竖线：紫→青的细光条，顶部略亮，像一条竖着的文本光标 */
+.quote-bar {
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(
+    180deg,
+    rgba(198, 140, 255, 1) 0%,
+    rgba(168, 158, 246, 0.92) 38%,
+    rgba(110, 196, 214, 0.78) 74%,
+    rgba(92, 207, 198, 0.42) 100%
+  );
+  box-shadow: 0 0 12px -3px rgba(198, 140, 255, 0.55);
+}
+
+/* 鼠标光斑：跟随指针的极淡径向光，只做 translate3d，不重绘背景 */
+/* 视图入场：透明度交给 CSS（framer 只管位移），避免收尾帧回落到 0 */
+.view-enter {
+  animation: view-fade 360ms cubic-bezier(0.22, 1, 0.36, 1) 100ms backwards;
+}
+@keyframes view-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-enter { animation: none; opacity: 1; }
+}
+.fx-cursor-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(126, 220, 210, 0.105) 0%,
+    rgba(126, 220, 210, 0.04) 36%,
+    transparent 62%
+  );
+  opacity: 0;
+  transition: opacity 700ms ease-out;
+  pointer-events: none;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-cursor-glow {
+    display: none;
+  }
+}
+
+/* ---- 右侧弧形目录：普通视图保持原单层轻投影；Home/Contact 亮底做可读性增强 ---- */
+.arc-nav-item {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+}
+/* 外链箭头是 SVG（text-shadow 不作用于描边），亮底视图补短促投影保持与文字同等清晰 */
+.arc-nav[data-tone='bright'] .arc-nav-arrow {
+  filter: drop-shadow(0 0 0.8px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
+.arc-nav[data-tone='bright'] .arc-nav-item {
+  /* 亮背景下加重对比：贴近字形的暗描边 + 极短柔影，不做发黑大底/大光晕 */
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 0.92),
+    0 1px 2px rgba(0, 0, 0, 0.88),
+    0 2px 5px rgba(0, 0, 0, 0.55);
+}
+.arc-nav[data-tone='bright'] .arc-nav-item[aria-current='true'] {
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 0.98),
+    0 1px 2px rgba(0, 0, 0, 0.96),
+    0 2px 6px rgba(0, 0, 0, 0.62),
+    0 0 12px rgba(3, 10, 18, 0.42);
+}
+/* 局部渐变衬底：仅 Home/Contact 在右侧目录背后铺一层羽化暗晕（无边框/无毛玻璃/不挡主体） */
+.arc-nav-scrim {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 232px;
+  height: 468px;
+  transform: translateY(-50%);
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.32s ease;
+  background:
+    radial-gradient(
+      ellipse 76% 52% at 100% 50%,
+      rgba(4, 11, 20, 0.42) 0%,
+      rgba(4, 11, 20, 0.24) 46%,
+      rgba(4, 11, 20, 0.08) 72%,
+      transparent 88%
+    );
+}
+.arc-nav[data-tone='bright'] .arc-nav-scrim {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arc-nav-scrim {
+    transition: none;
+  }
+}
+
+/* ---- 胶囊悬停流光 / 悬停内底随光标转动（Contact 大胶囊；不使用 backdrop-filter） ---- */
+.pill {
+  overflow: hidden;
+  transition-property: transform, background-color, border-color, box-shadow;
+}
+.pill-halo {
+  opacity: 0;
+  transition: opacity 0.26s ease;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(64% 130% at var(--fx-mx, 50%) var(--fx-my, 50%), rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.07) 38%, transparent 68%),
+    conic-gradient(
+      from var(--fx-ang, 0deg) at 50% 50%,
+      rgba(255, 255, 255, 0.04) 0deg,
+      rgba(166, 224, 255, 0.34) 54deg,
+      rgba(255, 184, 220, 0.28) 118deg,
+      rgba(255, 236, 186, 0.26) 182deg,
+      rgba(255, 255, 255, 0.04) 244deg,
+      rgba(174, 224, 255, 0.26) 312deg,
+      rgba(255, 255, 255, 0.04) 360deg
+    );
+}
+.pill-lg:hover .pill-halo,
+.pill-lg:focus-visible .pill-halo {
+  opacity: 1;
+}
+/* 悬停白边高亮 + 柔光轮廓（无 backdrop-filter，纯边框/阴影；双类选择器压过 Tailwind hover 工具类） */
+.pill.pill-lg:hover,
+.pill.pill-lg:focus-visible {
+  border-color: rgba(255, 255, 255, 0.56);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 0 24px -8px rgba(184, 224, 255, 0.55),
+    0 12px 30px -14px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22);
+}
+.pill.pill-lg:active {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 6px 18px -12px rgba(0, 0, 0, 0.95),
+    inset 0 2px 6px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+/* 左侧彩色圆图标：水波不动它，hover 只在自身内缘亮一圈白边 */
+.pill-chip-ring {
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.52),
+    inset 0 2px 5px rgba(255, 255, 255, 0.35);
+}
+.pill-lg:hover .pill-chip-ring,
+.pill-lg:focus-visible .pill-chip-ring {
+  opacity: 1;
+}
+.pill-sheen {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 38%;
+  transform: translateX(-150%) skewX(-14deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.pill:hover .pill-sheen,
+.pill:focus-visible .pill-sheen {
+  animation: pill-sheen 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* 占位（TODO）胶囊不做流光、不显示可点手势：它是禁用态；Get in touch 仍保留同款流光反馈 */
+.pill[data-placeholder='true'] {
+  cursor: not-allowed;
+}
+.pill[data-placeholder='true']:not(.contact-cta) .pill-sheen {
+  display: none;
+}
+@keyframes pill-sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-150%) skewX(-14deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(330%) skewX(-14deg);
+  }
+}
+
+/* Contact Get in touch：完整复用社交胶囊的 .pill / .pill-lg / .pill-halo / .pill-sheen
+   （同款半透明灰玻璃质感、随光标转动的 conic 彩光、白边高亮、上浮/按压、微光扫过；无 backdrop-filter）。
+   这里只补 CTA 左侧圆形邮箱玻璃片与 focus 细节。 */
+.contact-cta {
+  outline: none;
+}
+.contact-cta:focus-visible {
+  outline: none;
+}
+.contact-cta-chip {
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(150deg, rgba(126, 222, 244, 0.96) 0%, rgba(70, 124, 214, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+  color: #fff;
+}
+.contact-cta-chip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 30% 15%, rgba(255, 255, 255, 0.45), transparent 55%);
+}
+.contact-cta[data-placeholder='true'] .pill-sheen {
+  display: block;
+}
+.contact-cta .pill-halo {
+  border-radius: 999px;
+}
+
+/* ---- Contact 水膜：底层折射 Canvas（z-1）+ 顶层光泽 Canvas（z-35，盖在文字之上） ---- */
+.water-membrane {
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  pointer-events: none;
+}
+.water-membrane.is-ready {
+  opacity: 1;
+}
+.water-sheen {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.water-sheen.is-active {
+  opacity: 1;
+}
+.contact-bg-soft .view-bg-in {
+  filter: blur(1.5px) contrast(1.04);
+}
+.contact-bg-stage {
+  background: #04080e;
+  --contact-bg-pos: 50% 46%;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .contact-bg-stage {
+    --contact-bg-pos: 42% 46%;
+  }
+}
+.contact-bg-soft .contact-bg-main {
+  object-position: var(--contact-bg-pos);
+  transform-origin: 50% 46%;
+}
+
+/* 名字局部光散射：跟随指针的柔和径向光晕 + 极淡 RGB 虹彩；渐变在元素边界内完全渐隐，无框无硬边 */
+.sig-spot {
+  opacity: 0;
+  transition: opacity 0.36s ease;
+  mix-blend-mode: screen;
+  border-radius: 999px;
+  filter: blur(5px);
+  background-repeat: no-repeat;
+  background-image:
+    radial-gradient(circle 128px at calc(50% - 5px) 50%, rgba(255, 112, 176, 0.115), rgba(255, 112, 176, 0.035) 48%, transparent 100%),
+    radial-gradient(circle 128px at calc(50% + 5px) 50%, rgba(112, 200, 255, 0.115), rgba(112, 200, 255, 0.035) 48%, transparent 100%),
+    radial-gradient(circle 118px at 50% 50%, rgba(255, 255, 255, 0.15), rgba(204, 228, 255, 0.045) 42%, transparent 100%);
+}
+.sig-spot.is-on {
+  opacity: 1;
+}
+
+/* ---- Contact 彩色水墨底：花青/赭石/胭脂/墨青低饱和彩绘 + 轻墨韵 + 宣纸肌理 ---- */
+.contact-wash {
+  background:
+    radial-gradient(52% 50% at 20% 24%, rgba(52, 114, 146, 0.92), transparent 72%),
+    radial-gradient(46% 44% at 78% 22%, rgba(216, 170, 114, 0.84), transparent 72%),
+    radial-gradient(42% 44% at 60% 66%, rgba(174, 90, 128, 0.72), transparent 74%),
+    radial-gradient(36% 36% at 88% 58%, rgba(94, 148, 152, 0.62), transparent 74%),
+    radial-gradient(56% 50% at 26% 88%, rgba(44, 82, 128, 0.88), transparent 76%),
+    linear-gradient(116deg, rgba(86, 132, 156, 0.56) 0%, rgba(158, 128, 124, 0.44) 46%, rgba(186, 154, 118, 0.52) 100%);
+  mix-blend-mode: color;
+  opacity: 1;
+}
+.contact-tint {
+  background:
+    radial-gradient(40% 36% at 78% 18%, rgba(255, 226, 174, 0.4), transparent 70%),
+    radial-gradient(44% 40% at 18% 34%, rgba(54, 168, 196, 0.36), transparent 72%),
+    radial-gradient(40% 40% at 64% 74%, rgba(226, 104, 162, 0.28), transparent 74%),
+    radial-gradient(46% 44% at 30% 88%, rgba(68, 104, 204, 0.32), transparent 76%);
+  mix-blend-mode: soft-light;
+  opacity: 0.92;
+}
+/* 水墨层保持轻：只留淡墨晕染和轻微云纹，让底层彩绘透出来 */
+.contact-ink {
+  background:
+    radial-gradient(42% 38% at 78% 18%, rgba(242, 240, 232, 0.14), transparent 72%),
+    radial-gradient(52% 42% at 14% 78%, rgba(8, 10, 14, 0.16), transparent 74%),
+    radial-gradient(36% 38% at 92% 82%, rgba(8, 10, 14, 0.12), transparent 76%);
+}
+.contact-ink::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E");
+  background-position: center;
+  background-size: 130% 130%;
+  background-repeat: no-repeat;
+  opacity: 0.15;
+  mix-blend-mode: soft-light;
+}
+.contact-paper {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  opacity: 0.06;
+  mix-blend-mode: overlay;
+}
+
+/* ---- Contact 阴影全去：四周不压黑，只留底部文字区极轻可读性渐暗 ---- */
+.contact-scrim {
+  background: linear-gradient(180deg, rgba(4, 7, 11, 0) 0%, rgba(4, 7, 11, 0) 58%, rgba(4, 7, 11, 0.1) 74%, rgba(4, 7, 11, 0.3) 90%, rgba(4, 7, 11, 0.42) 100%);
+}
+.contact-dust {
+  overflow: hidden;
+}
+.contact-dust i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  opacity: 0.24;
+  animation: contact-dust-float 11s ease-in-out infinite alternate;
+}
+.contact-dust i::before,
+.contact-dust i::after {
+  content: '';
+  position: absolute;
+  background: rgba(226, 236, 244, 0.7);
+  box-shadow: 0 0 6px rgba(190, 225, 240, 0.42);
+}
+.contact-dust i::before {
+  left: 50%;
+  top: 0;
+  width: 1px;
+  height: 100%;
+  transform: translateX(-50%);
+}
+.contact-dust i::after {
+  top: 50%;
+  left: 0;
+  height: 1px;
+  width: 100%;
+  transform: translateY(-50%);
+}
+.contact-dust i:nth-child(1) { left: 22%; top: 24%; animation-delay: -1s; }
+.contact-dust i:nth-child(2) { left: 34%; top: 58%; width: 6px; height: 6px; opacity: 0.18; animation-delay: -4s; animation-duration: 14s; }
+.contact-dust i:nth-child(3) { left: 70%; top: 20%; width: 7px; height: 7px; animation-delay: -7s; }
+.contact-dust i:nth-child(4) { left: 83%; top: 48%; opacity: 0.2; animation-delay: -2.5s; animation-duration: 13s; }
+.contact-dust i:nth-child(5) { left: 14%; top: 72%; width: 6px; height: 6px; opacity: 0.16; animation-delay: -6s; }
+.contact-dust i:nth-child(6) { left: 62%; top: 78%; width: 7px; height: 7px; opacity: 0.18; animation-delay: -9s; animation-duration: 15s; }
+@keyframes contact-dust-float {
+  from { transform: translate3d(0, 4px, 0); opacity: 0.12; }
+  to { transform: translate3d(0, -7px, 0); opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .contact-dust i { animation: none; }
+}
+
+/* ---- Contact 文字光散射：常态干净；hover/点击时 DOM 副本做 RGB 通道错位 + 柔化弥散 ---- */
+.scatter {
+  position: relative;
+  display: inline-block;
+}
+.scatter::before,
+.scatter::after {
+  content: attr(data-text);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  text-align: inherit;
+  pointer-events: none;
+  white-space: nowrap;
+  opacity: 0;
+  filter: blur(0px);
+  transition: opacity 0.3s ease, transform 0.3s ease, filter 0.3s ease;
+  will-change: opacity, transform;
+}
+.scatter::before {
+  color: rgba(255, 74, 134, 0.95);
+}
+.scatter::after {
+  color: rgba(64, 178, 255, 0.95);
+}
+.contact-pills .pill .pill-label,
+.contact-cta .scatter,
+.contact-copy .scatter {
+  transition: color 0.22s ease, text-shadow 0.3s ease;
+}
+/* hover：很淡的弥散 + RGB 虹彩错位（克制，不与水膜抢戏） */
+.contact-pills .pill:hover .scatter::before,
+.contact-cta:hover .scatter::before,
+.contact-copy:hover .scatter::before {
+  opacity: 0.26;
+  transform: translate(-0.6px, -0.2px);
+  filter: blur(0.5px);
+}
+.contact-pills .pill:hover .scatter::after,
+.contact-cta:hover .scatter::after,
+.contact-copy:hover .scatter::after {
+  opacity: 0.26;
+  transform: translate(0.6px, 0.2px);
+  filter: blur(0.5px);
+}
+/* 点击：错位略大、更柔一点，然后平滑回落 */
+.contact-pills .pill:active .scatter::before,
+.contact-cta:active .scatter::before {
+  opacity: 0.38;
+  transform: translate(-0.9px, 0);
+  filter: blur(0.8px);
+}
+.contact-pills .pill:active .scatter::after,
+.contact-cta:active .scatter::after {
+  opacity: 0.38;
+  transform: translate(0.9px, 0);
+  filter: blur(0.8px);
+}
+.contact-pills .pill:hover .pill-label {
+  text-shadow: -0.4px 0 4px rgba(255, 90, 150, 0.3), 0.4px 0 4px rgba(90, 190, 255, 0.3), 0 0 7px rgba(255, 255, 255, 0.18);
+}
+.contact-cta:hover .scatter {
+  text-shadow: -0.4px 0 2px rgba(255, 70, 140, 0.24), 0.4px 0 2px rgba(50, 170, 255, 0.24);
+}
+.contact-copy:hover .scatter {
+  text-shadow: -0.4px 0 3px rgba(255, 90, 150, 0.26), 0.4px 0 3px rgba(90, 190, 255, 0.26), 0 0 6px rgba(255, 255, 255, 0.18);
+}
+/* 名字 hover + 水波：字符边缘镭射，字形常态不变。
+   外层 .sig-ch 承接水波极微位移；内层 .sig-char 用 CSS 变量把两套效果叠加：
+   - hover：--k/--mx/--my（外层，伪元素 ::after）+ --hsc/--hor/--hsh（内层，局部微放大/边缘色散）
+   - 水波：--wk/--wmx/--wmy（外层，伪元素 ::before）+ --wtx/--wty/--wrot/--wsx/--wsy/--wsh（内层折射/色散/光晕）
+   两套变量互不覆盖；移开/衰减后变量清空、过渡复位，常态干净对齐。 */
+.sig-ch {
+  position: relative;
+  display: inline-block;
+  will-change: transform;
+}
+/* 伪元素挂在 .sig-char 上，随局部微放大/水波变形一起对齐；变量从外层 .sig-ch 继承 */
+.sig-char::before,
+.sig-char::after {
+  content: attr(data-ch);
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  white-space: pre;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+}
+/* 水波扫过：局部高饱和虹彩水膜 + 细亮描边，亮区跟随波峰位置 --wmx/--wmy */
+.sig-char::before {
+  background-image: linear-gradient(
+    108deg,
+    #ff3d9f 0%,
+    #ffbf4d 24%,
+    #35ffd0 50%,
+    #33abff 74%,
+    #a069ff 100%
+  );
+  background-size: 300% 100%;
+  background-position: var(--wmx, 50%) 50%;
+  -webkit-text-stroke: 0.7px rgba(255, 255, 255, 0.52);
+  opacity: calc(var(--wk, 0) * 1.02);
+  -webkit-mask-image: radial-gradient(
+    circle 30px at var(--wmx, 50%) var(--wmy, 50%),
+    #000 0%,
+    rgba(0, 0, 0, 0.8) 46%,
+    rgba(0, 0, 0, 0) 88%
+  );
+  mask-image: radial-gradient(
+    circle 30px at var(--wmx, 50%) var(--wmy, 50%),
+    #000 0%,
+    rgba(0, 0, 0, 0.8) 46%,
+    rgba(0, 0, 0, 0) 88%
+  );
+}
+/* 指针 hover：局部高饱和虹彩 + 细亮描边 + 柔光，亮区跟随指针 --mx/--my */
+.sig-char::after {
+  background-image: linear-gradient(
+    102deg,
+    #ff2e93 0%,
+    #ffb23e 24%,
+    #37ffc8 50%,
+    #2fa9ff 74%,
+    #9a5cff 100%
+  );
+  background-size: 300% 100%;
+  background-position: var(--mx, 50%) 50%;
+  -webkit-text-stroke: 0.65px rgba(255, 255, 255, 0.55);
+  opacity: calc(var(--k, 0) * 1);
+  -webkit-mask-image: radial-gradient(
+    circle 32px at var(--mx, 50%) var(--my, 50%),
+    #000 0%,
+    rgba(0, 0, 0, 0.82) 46%,
+    rgba(0, 0, 0, 0) 88%
+  );
+  mask-image: radial-gradient(
+    circle 32px at var(--mx, 50%) var(--my, 50%),
+    #000 0%,
+    rgba(0, 0, 0, 0.82) 46%,
+    rgba(0, 0, 0, 0) 88%
+  );
+  filter: drop-shadow(0 0 2.5px rgba(255, 150, 226, 0.62)) drop-shadow(0 0 3px rgba(100, 206, 255, 0.5));
+  transition: opacity 0.3s ease, background-position 0.3s ease;
+  will-change: opacity;
+}
+.sig-char {
+  position: relative;
+  display: inline-block;
+  text-shadow:
+    var(--hsh, 0 0 0 rgba(0, 0, 0, 0)),
+    var(--wsh, 0 0 0 rgba(0, 0, 0, 0));
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    text-shadow 0.42s ease;
+}
+/* 有 hover 或水波时才产生 transform；两者同时存在时变量合并（水波折射 × hover 缩放） */
+.sig-char.is-hover,
+.sig-ch.is-waved .sig-char {
+  transform: translate3d(var(--wtx, 0px), var(--wty, 0px), 0) rotate(var(--wrot, 0deg))
+    scaleX(var(--wsx, 1)) scaleY(var(--wsy, 1)) scale(var(--hsc, 1));
+  transform-origin: var(--hor, 50% 50%);
+}
+.contact-sig.is-hover .sig-char {
+  transition:
+    transform 0.12s ease-out,
+    text-shadow 0.08s linear;
+}
+/* 水波逐帧更新时不要 0.4s 过渡拖尾，保证折射/色散跟手；水波结束后自动回到过渡复位 */
+.sig-ch.is-waved .sig-char {
+  transition: none;
+}
+
+/* ---- Contact 环境光 ---- */
+.contact-glow-layer {
+  contain: strict;
+}
+.contact-glow {
+  position: absolute;
+  border-radius: 999px;
+  opacity: 0.16;
+  contain: strict;
+}
+.contact-glow-a {
+  left: 42%;
+  top: 30%;
+  width: 380px;
+  height: 280px;
+  background: radial-gradient(circle, rgba(92, 207, 198, 0.22), transparent 70%);
+  animation: glow-layer 16s ease-in-out infinite alternate;
+}
+.contact-glow-b {
+  left: 58%;
+  top: 58%;
+  width: 320px;
+  height: 260px;
+  background: radial-gradient(circle, rgba(240, 180, 90, 0.16), transparent 70%);
+  animation: glow-layer 19s ease-in-out infinite alternate-reverse;
+}
+@keyframes glow-layer {
+  from {
+    transform: translate3d(-10px, 0, 0);
+  }
+  to {
+    transform: translate3d(10px, -8px, 0);
+  }
+}
+
+/* Contact 底部极光 + 胶囊入场脉冲（一次性，结束后完全静态） */
+.contact-aurora {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  bottom: 0%;
+  height: 18%;
+  opacity: 0.05;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+}
+/* 胶囊不做整体 transform：实测 8 颗玻璃胶囊同处一层时，任何整组缩放都会让
+   子层重新栅格化，切换 p95 100ms。脉冲感交给入场推屏 + hover 流光。 */
+.signature-line path {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: signature-draw 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.3s forwards;
+}
+@keyframes signature-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* 二维码弹层：纯 CSS 入场，替代每颗胶囊一个 AnimatePresence（8 个 motion 容器是 Contact 首帧 150ms 的一半） */
+.qr-pop {
+  animation: qr-pop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: 50% 100%;
+}
+@keyframes qr-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* 语言浮窗：轻量淡入下滑，只动 opacity/transform */
+.lang-menu {
+  transform-origin: 100% 0%;
+  animation: lang-pop 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes lang-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Contact 胶囊脉冲：只给伪元素做 opacity 呼吸，不动胶囊本体（避免 8 个玻璃层重栅格化） */
+.contact-pills .pill::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 999px;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px rgba(122, 220, 212, 0.36),
+    0 0 14px 2px rgba(92, 207, 198, 0.14),
+    0 0 20px 4px rgba(240, 180, 90, 0.07);
+  opacity: 0;
+  animation: pill-ring 5.4s ease-in-out infinite;
+  animation-delay: calc(var(--pi, 0) * 120ms);
+}
+@keyframes pill-ring {
+  0%, 68%, 100% {
+    opacity: 0;
+  }
+  76% {
+    opacity: 0.85;
+  }
+  84% {
+    opacity: 0.18;
+  }
+  92% {
+    opacity: 0.55;
+  }
+}
+/* ---- 背景特效层（BackdropFX）：扫描 / 波纹 / 光晕 ---- */
+.fx-scan {
+  position: absolute;
+  inset-inline: -10%;
+  top: -30%;
+  height: 26%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(92, 207, 198, 0.04) 42%,
+    rgba(180, 244, 236, 0.13) 52%,
+    rgba(92, 207, 198, 0.04) 62%,
+    transparent 100%
+  );
+  animation: fx-scan 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.05s 1 both;
+}
+.fx-scan.fx-amber {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(240, 180, 90, 0.04) 42%,
+    rgba(255, 225, 170, 0.12) 52%,
+    rgba(240, 180, 90, 0.04) 62%,
+    transparent 100%
+  );
+}
+@keyframes fx-scan {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 520%, 0);
+    opacity: 0;
+  }
+}
+
+/* 横向擦除：一条宽软边光带从左扫到右，作为视图入场的“擦除”笔触 */
+.fx-wipe {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: -60%;
+  width: 55%;
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.025) 38%,
+    rgba(198, 255, 247, 0.1) 50%,
+    rgba(92, 207, 198, 0.05) 60%,
+    transparent 100%
+  );
+  transform: skewX(-8deg);
+  opacity: 0;
+  animation: fx-wipe 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.02s 1 both;
+}
+@keyframes fx-wipe {
+  0% {
+    transform: translate3d(0, 0, 0) skewX(-8deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(300%, 0, 0) skewX(-8deg);
+    opacity: 0;
+  }
+}
+
+.fx-ripple {
+  position: absolute;
+  left: 54%;
+  top: 44%;
+  width: 120px;
+  height: 120px;
+  margin: -60px 0 0 -60px;
+  border: 1px solid rgba(92, 207, 198, 0.35);
+  border-radius: 999px;
+  opacity: 0;
+  animation: fx-ripple 1.7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s 1 both;
+}
+.fx-ripple-b {
+  border-color: rgba(160, 235, 226, 0.22);
+  animation-delay: 0.34s;
+}
+@keyframes fx-ripple {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(5.6);
+    opacity: 0;
+  }
+}
+
+.fx-sheen {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  width: 34%;
+  left: 0;
+  transform: translate3d(-120%, 0, 0) skewX(-12deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+  animation: fx-sheen 1.35s cubic-bezier(0.22, 1, 0.36, 1) 0.1s 1 both;
+}
+@keyframes fx-sheen {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-12deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(330%, 0, 0) skewX(-12deg);
+    opacity: 0;
+  }
+}
+
+.fx-scan-loop {
+  position: absolute;
+  inset-inline: 0;
+  top: -12%;
+  height: 12%;
+  background: linear-gradient(180deg, transparent, rgba(120, 220, 210, 0.05), transparent);
+  animation: fx-scan-loop 12s linear 1.6s infinite;
+  opacity: 0.7;
+}
+@keyframes fx-scan-loop {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 900%, 0);
+  }
+}
+
+/* 底部聚光灯锥入场：从画面底部中心亮起、向上收一下再退掉（对照录屏 16.3s） */
+.fx-spot {
+  position: absolute;
+  left: 50%;
+  bottom: -18%;
+  width: 84%;
+  height: 78%;
+  transform-origin: 50% 100%;
+  background: radial-gradient(
+    46% 100% at 50% 100%,
+    rgba(168, 236, 226, 0.14) 0%,
+    rgba(120, 215, 205, 0.06) 38%,
+    transparent 72%
+  );
+  opacity: 0;
+  animation: fx-spot 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.06s 1 both;
+}
+.fx-spot.fx-spot-amber {
+  background: radial-gradient(
+    46% 100% at 50% 100%,
+    rgba(255, 226, 176, 0.13) 0%,
+    rgba(240, 180, 90, 0.055) 38%,
+    transparent 72%
+  );
+}
+@keyframes fx-spot {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scaleY(0.9);
+  }
+  38% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) scaleY(1.04);
+  }
+}
+
+/* 背景入场：极轻推近，只动 transform，不改变取景 */
+.view-bg-in {
+  animation: view-bg-in 1.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: 56% 42%;
+}
+@keyframes view-bg-in {
+  from {
+    transform: scale(1.045);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* 标题逐字母落位：短暂错位后归位，配合测量游标 */
+.title-scramble {
+  display: inline-block;
+  will-change: transform, opacity;
+  animation: title-scramble 2.2s cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+/* 被测量的字母：实心挖空、只剩描边（对照原站 About 19.5s 的「b」）。
+   paint-order 保证描边压在字面外侧，字腔里透出的是背景而不是黑块。 */
+.letter-hollow {
+  color: transparent;
+  -webkit-text-stroke: 1.15px rgba(255, 255, 255, 0.92);
+  paint-order: stroke fill;
+  text-shadow: none;
+}
+
+/* ---- 测字框周边动态（只动 transform / opacity，不改布局） ---- */
+/* 选框粗糙颗粒：外圈点状边 + 框内细碎网点（微弱、轻微抖动，像测量稿纸上的杂质） */
+.mt-frame-noise {
+  position: absolute;
+  inset: -2px;
+  pointer-events: none;
+  border: 2px dotted rgba(255, 255, 255, 0.34);
+  opacity: 0.75;
+  animation: mt-grain 2.6s steps(2, end) infinite;
+}
+.mt-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.62) 0.5px, transparent 0.85px);
+  background-size: 3px 3px;
+  opacity: 0.18;
+  -webkit-mask-image: radial-gradient(88% 96% at 50% 56%, #000 0%, rgba(0, 0, 0, 0.4) 62%, transparent 100%);
+  mask-image: radial-gradient(88% 96% at 50% 56%, #000 0%, rgba(0, 0, 0, 0.4) 62%, transparent 100%);
+  animation: mt-grain 2.4s steps(2, end) infinite;
+}
+@keyframes mt-grain {
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 0.3;
+    transform: translate3d(1px, -1px, 0);
+  }
+}
+.mt-tick {
+  animation: mt-tick 2.2s ease-in-out infinite;
+}
+@keyframes mt-tick {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.mt-dim {
+  animation: mt-dim 4.2s ease-in-out infinite;
+}
+@keyframes mt-dim {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+/* 框内一条细扫描线，3.4s 从上到下走一遍 */
+.mt-scan {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mt-scan::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(160, 236, 255, 0.9), transparent);
+  box-shadow: 0 0 8px rgba(128, 222, 255, 0.55);
+  animation: mt-scan 3.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@keyframes mt-scan {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  86% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(var(--scan-h, 0px));
+    opacity: 0;
+  }
+}
+/* 左上角游标点：慢闪，和尺寸线同轴 */
+.mt-dot {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 4px;
+  height: 4px;
+  background: #9ef1ff;
+  box-shadow: 0 0 8px rgba(130, 230, 255, 0.9);
+  animation: mt-dot 1.1s steps(1, end) infinite;
+}
+@keyframes mt-dot {
+  0%,
+  48% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.15;
+  }
+}
+
+/* Home 名字：白 → 青蓝的横向渐变。
+   逐字母切开时给每个字母取同一张大渐变的对应切片（background-position 按 --i/--name-n 推进），
+   这样整词读起来是一条连续渐变，而不是每个字母各渐变一次。静态填充，不逐帧重绘。 */
+.name-hue {
+  --name-n: 6;
+  /* 渐变靠 background-clip:text 画，text-shadow 会盖在渐变上面把字涂黑，
+     所以这里只留 filter 做的同色系投影（画在整块下面，不吃填充） */
+  text-shadow: none;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.85)) drop-shadow(0 3px 10px rgba(0, 0, 0, 0.6));
+}
+.name-hue .title-scramble {
+  /* 两层裁进字里：
+     ① 固定主渐变：白 → 青 → 蓝，左边永远白、右边永远蓝（不随动画变色，保住"白→蓝"这个身份）；
+     ② 一道半透明深蓝的光带在上面缓慢平移，扫过哪个字母哪个字母就压深一点 ——
+        肉眼看到的是渐变在流动，但整体始终是白到蓝的一条渐变。 */
+  background-image:
+    linear-gradient(
+      96deg,
+      rgba(31, 120, 188, 0) 0%,
+      rgba(26, 108, 178, 0) 38%,
+      rgba(26, 108, 178, 0.55) 45%,
+      rgba(20, 96, 168, 0.92) 50%,
+      rgba(26, 108, 178, 0.55) 55%,
+      rgba(26, 108, 178, 0) 62%,
+      rgba(31, 120, 188, 0) 100%
+    ),
+    linear-gradient(
+      96deg,
+      #ffffff 0%,
+      #eaf9ff 8%,
+      #a9e2fb 24%,
+      #57bce9 46%,
+      #2b8fcd 72%,
+      #1f78bc 100%
+    );
+  background-size: calc(var(--name-n) * 100%) 100%, calc(var(--name-n) * 100%) 100%;
+  background-position:
+    calc(var(--i) * 100% / (var(--name-n) - 1)) 50%,
+    calc(var(--i) * 100% / (var(--name-n) - 1)) 50%;
+  background-repeat: repeat, repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  /* 进场错位 + 光带流动：只改第一层 background-position，字面大小/布局不变 */
+  animation:
+    title-scramble 2.2s cubic-bezier(0.33, 1, 0.68, 1) both,
+    name-flow 6s linear infinite;
+  animation-delay: calc(var(--i, 0) * 50ms), 0s;
+}
+/* 光带平移一整圈 = 120%（= 一个 600% 背景宽），循环点无接缝；底层保持不动 */
+@keyframes name-flow {
+  from {
+    background-position:
+      calc(var(--i, 0) * 100% / (var(--name-n) - 1)) 50%,
+      calc(var(--i, 0) * 100% / (var(--name-n) - 1)) 50%;
+  }
+  to {
+    background-position:
+      calc(var(--i, 0) * 100% / (var(--name-n) - 1) + 120%) 50%,
+      calc(var(--i, 0) * 100% / (var(--name-n) - 1)) 50%;
+  }
+}/* 名字后的下划线当光标：纯蓝、只闪不渐变，落在基线上 */
+.name-caret {
+  border-radius: 1px;
+  background: #2f6bff;
+  box-shadow: 0 0 8px rgba(47, 107, 255, 0.55), 0 1px 3px rgba(0, 0, 0, 0.55);
+  animation: caret-blink 1.06s steps(1, end) infinite;
+}
+
+/* 终端整行：统一红色系（host / `:￥$` / 命令同一套红，不再分区上色），
+   细描边 + 深色落影保证在亮海报上仍清楚；不加底色、不加框 */
+.prompt-line {
+  color: #ff6f8c;
+  font-weight: 600;
+  -webkit-text-stroke: 0.5px rgba(86, 0, 18, 0.42);
+  paint-order: stroke fill;
+  text-shadow:
+    0 0 1px rgba(255, 150, 175, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 2px 10px rgba(0, 0, 0, 0.6),
+    0 0 14px rgba(255, 70, 110, 0.22);
+}
+/* 命令段只做极轻的同色提亮，整体仍是红色 */
+.prompt-cmd {
+  color: #ff8aa2;
+}
+/* 全角 `￥` 在等宽字体里偏上，单独压到与 `$` 的视觉中线对齐 */
+.yen {
+  display: inline-block;
+  transform: translateY(0.06em);
+}
+
+/* 引言：字重/字距比正文重一点，描边 + 双层投影让它从网点里浮出来；
+   只作用于字形，不铺底、不压暗背景 */
+.home-intro {
+  color: rgba(255, 255, 255, 0.98);
+  font-weight: 600;
+  letter-spacing: 0.022em;
+  /* 描边压住网点，再用"上亮下暗"的三层阴影做出浮雕感 */
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.6);
+  paint-order: stroke fill;
+  text-shadow:
+    0 0 1px rgba(255, 255, 255, 0.9),
+    0 1px 0 rgba(255, 255, 255, 0.32),
+    0 2px 0 rgba(0, 0, 0, 0.42),
+    0 3px 6px rgba(0, 0, 0, 0.6),
+    0 0 14px rgba(0, 0, 0, 0.5),
+    0 0 26px rgba(120, 200, 255, 0.14);
+}
+
+/* 对照录屏 18.8–23s：错位不是一次滑回，而是 2–3 次衰减抖动后归位 */
+@keyframes title-scramble {
+  0% {
+    transform: translate3d(var(--sx, 0), var(--sy, 0), 0) rotate(var(--sr, 0));
+    opacity: 0.18;
+  }
+  25% {
+    transform: translate3d(calc(var(--sx, 0) * -0.6), calc(var(--sy, 0) * 0.55), 0) rotate(calc(var(--sr, 0) * -0.8));
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(calc(var(--sx, 0) * 0.28), calc(var(--sy, 0) * -0.32), 0) rotate(calc(var(--sr, 0) * 0.45));
+    opacity: 1;
+  }
+  72% {
+    transform: translate3d(calc(var(--sx, 0) * -0.08), 0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  88% {
+    transform: translate3d(calc(var(--sx, 0) * 0.05), 0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Works 底部极光带：对照录屏 62–65s 的粉紫青虹彩，纯渐变，不做 blur */
+.aurora {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0%;
+  height: 32%;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.aurora img {
+  animation: aurora-in 1.6s ease-out both;
+  transform-origin: 50% 100%;
+  /* 图片被纵向压扁后，自身的柔边会被压成一条亮边；用一次静态模糊把边缘糊开，
+     滤波只作用在静止图层上，不随动效重算 */
+  filter: blur(14px);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.35) 30%, rgba(0, 0, 0, 0.85) 52%, #000 70%, rgba(0, 0, 0, 0.9) 86%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.35) 30%, rgba(0, 0, 0, 0.85) 52%, #000 70%, rgba(0, 0, 0, 0.9) 86%, transparent 100%);
+}
+.contact-aurora img {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 40%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 40%, #000 70%, transparent 100%);
+}
+.aurora i {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.aurora .a1 {
+  background:
+    radial-gradient(45% 60% at 18% 70%, rgba(255, 64, 160, 0.5), transparent 70%),
+    radial-gradient(40% 55% at 48% 78%, rgba(255, 120, 220, 0.45), transparent 72%),
+    radial-gradient(38% 60% at 78% 68%, rgba(84, 120, 255, 0.4), transparent 70%);
+  
+}
+.aurora .a2 {
+  background:
+    radial-gradient(35% 45% at 32% 80%, rgba(92, 207, 198, 0.4), transparent 72%),
+    radial-gradient(40% 50% at 66% 82%, rgba(190, 120, 255, 0.42), transparent 74%);
+  
+  opacity: 0.8;
+}
+@keyframes aurora-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ───────── Works 弧形拱轮 ─────────
+   卡片位置/缩放/旋转、色散拖影、流光、进度高亮全部由同一个 angle 写 transform / opacity
+   （在 WorksView 的 rAF 里直接落 DOM）；这里只给稳定定位基准与合成提示，避免每帧触发布局。 */
+.arc-stage {
+  touch-action: pan-y;
+  cursor: grab;
+}
+.arc-stage:active {
+  cursor: grabbing;
+}
+/* 原站 cursor affordance：卡片上 zoom-in（点击放大聚焦），聚焦中 zoom-out（再点收回） */
+.arc-stage[data-cur='open'] {
+  cursor: zoom-in;
+}
+.arc-stage[data-cur='close'] {
+  cursor: zoom-out;
+}
+/* WebGL 卡片舞台：canvas 全屏通栏宽，以视口中线对齐（与流光带同一 --glow-shift），
+   高度撑满 stage；两侧卡片可延伸到内容区之外，外缘由镜头着色器的 edgeFade 淡出 */
+.works-gl {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 100%;
+  width: max(150%, 100vw);
+  transform: translateX(calc(-50% + var(--glow-shift, 0px)));
+  pointer-events: none;
+  z-index: 0;
+}
+.works-gl canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.visit-btn:hover .work-sheen {
+  animation: work-sheen 880ms cubic-bezier(0.22, 0.61, 0.36, 1) 30ms both;
+}
+
+/* 流光带（粉紫蓝）：对照原站截图——位于卡片下方、卡下信息与 Visit 按钮后方、
+   底部进度条上方的一大片横向柔光带，左右延展接近通栏（100vw），明暗层次明显。
+   层级：在卡片（z-2）之下、展示区背景层（z-0）；进度条在带外最底部深色区域，不被糊掉。
+   容器上下用渐变遮罩收边（上沿从卡片底下方浮出、下沿在进度条之前收干净），
+   内层三层视差 + 很慢的呼吸漂移（静止时也保持轻微流动）。 */
+.works-glow {
+  position: absolute;
+  /* 以视口中线为基准铺满整屏宽度（--glow-shift 由 JS 按 zone 中心与视口中线差值换算），左右延展接近通栏 */
+  left: 50%;
+  top: 50%;
+  bottom: -3%;
+  z-index: 0;
+  width: max(150%, 100vw);
+  transform: translateX(calc(-50% + var(--glow-shift, 0px)));
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 80%, transparent 100%);
+}
+.works-glow-move {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.works-glow-inner {
+  position: absolute;
+  inset: -12% -3%;
+  animation: works-glow-drift 15s ease-in-out infinite alternate;
+  will-change: transform;
+}
+/* 底层柔雾：大团粉 / 紫 / 蓝 / 品红柔光核横向铺开，低对比打底（不像独立色块，互相叠融） */
+.works-glow-a {
+  filter: blur(30px);
+  background:
+    radial-gradient(26% 62% at 5% 62%, rgba(255, 52, 158, 0.46), transparent 74%),
+    radial-gradient(30% 58% at 29% 55%, rgba(146, 108, 255, 0.4), transparent 76%),
+    radial-gradient(32% 50% at 51% 60%, rgba(84, 114, 255, 0.34), transparent 76%),
+    radial-gradient(28% 56% at 73% 56%, rgba(206, 92, 255, 0.42), transparent 76%),
+    radial-gradient(26% 64% at 96% 62%, rgba(255, 58, 164, 0.48), transparent 74%);
+}
+/* 主极光丝带（对照原站视频）：一串细长亮核沿微拱的波浪线连成一条丝滑绸带 ——
+   左段冷蓝白亮峰 → 中段紫/靛蓝谷 → 右段品红亮峰，上下自然衰减，像真实极光而不是静态色块 */
+.works-glow-b {
+  filter: blur(15px);
+  background:
+    radial-gradient(12% 7% at 2% 63%, rgba(255, 96, 196, 0.66), transparent 72%),
+    radial-gradient(14% 6% at 13% 58%, rgba(148, 176, 255, 0.84), transparent 72%),
+    radial-gradient(16% 6.5% at 25% 50%, rgba(208, 216, 255, 0.92), transparent 72%),
+    radial-gradient(15% 6% at 37% 44%, rgba(172, 160, 255, 0.78), transparent 72%),
+    radial-gradient(15% 5.5% at 49% 48%, rgba(118, 126, 255, 0.6), transparent 72%),
+    radial-gradient(15% 6% at 61% 55%, rgba(176, 110, 255, 0.76), transparent 72%),
+    radial-gradient(16% 7% at 73% 54%, rgba(255, 104, 208, 0.9), transparent 72%),
+    radial-gradient(16% 7.5% at 86% 51%, rgba(255, 72, 178, 0.92), transparent 72%),
+    radial-gradient(13% 7% at 97% 56%, rgba(255, 90, 188, 0.72), transparent 72%);
+  animation-duration: 11s;
+  animation-direction: alternate-reverse;
+}
+/* 第二股斜向细丝（与主带交叉成折痕感）+ 底部蓝紫托光，让带面上下有明暗层次 */
+.works-glow-c {
+  filter: blur(19px);
+  background:
+    radial-gradient(15% 5% at 30% 40%, rgba(160, 190, 255, 0.46), transparent 72%),
+    radial-gradient(17% 5% at 46% 48%, rgba(196, 168, 255, 0.48), transparent 72%),
+    radial-gradient(17% 5.5% at 62% 57%, rgba(255, 138, 222, 0.5), transparent 72%),
+    radial-gradient(15% 5.5% at 78% 62%, rgba(255, 110, 205, 0.46), transparent 72%),
+    radial-gradient(30% 34% at 34% 78%, rgba(92, 118, 255, 0.32), transparent 76%),
+    radial-gradient(30% 32% at 66% 78%, rgba(140, 96, 255, 0.3), transparent 76%);
+  animation-duration: 17s;
+}
+@keyframes works-glow-drift {
+  0% {
+    transform: translate3d(-2.2%, 1%, 0) rotate(-0.7deg) scale(0.98, 0.94);
+  }
+  50% {
+    transform: translate3d(0.3%, -1%, 0) rotate(0.25deg) scale(1.01, 1.05);
+  }
+  100% {
+    transform: translate3d(2.4%, -2%, 0) rotate(0.85deg) scale(0.99, 1);
+  }
+}
+
+/* 指针局部光斑：与流光带同宽同基准（全屏通栏，以视口中线 + --glow-shift 对齐），
+   不再被内容框/展示区矩形硬裁；上下用渐变遮罩收边，水平方向靠光斑自身的径向衰减自然消失，
+   指针走到两侧/区外也不会有硬边界。JS 写外层 translate3d(层内像素) + opacity + scale */
+.works-glow-ptr-wrap {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: max(150%, 100vw);
+  transform: translateX(calc(-50% + var(--glow-shift, 0px)));
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 74%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 74%, transparent 100%);
+}
+/* 丝缕高光：几条极细的流光丝叠在主丝带上（screen 混合只提亮不压暗），慢速交错漂移 */
+.works-glow-silk {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.works-glow-silk i {
+  position: absolute;
+  left: -6%;
+  width: 112%;
+  height: 1.5px;
+  border-radius: 999px;
+  filter: blur(0.8px);
+  opacity: 0.4;
+  animation: works-silk 11s ease-in-out infinite alternate;
+}
+.works-glow-silk i:nth-child(1) {
+  top: 46%;
+  background: linear-gradient(90deg, transparent 2%, rgba(196, 214, 255, 0.72) 24%, rgba(200, 170, 255, 0.32) 46%, rgba(255, 150, 220, 0.58) 68%, transparent 96%);
+  animation-duration: 9s;
+}
+.works-glow-silk i:nth-child(2) {
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 4%, rgba(255, 150, 215, 0.5) 18%, rgba(190, 170, 255, 0.44) 42%, rgba(150, 190, 255, 0.7) 64%, rgba(255, 255, 255, 0.42) 82%, transparent 97%);
+  animation-duration: 13s;
+  animation-direction: alternate-reverse;
+  opacity: 0.36;
+}
+.works-glow-silk i:nth-child(3) {
+  top: 58%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 110, 205, 0.46) 16%, rgba(150, 130, 255, 0.38) 44%, rgba(130, 160, 255, 0.36) 60%, rgba(255, 120, 200, 0.6) 80%, transparent 98%);
+  animation-duration: 15s;
+  opacity: 0.34;
+}
+.works-glow-silk i:nth-child(4) {
+  top: 42%;
+  height: 1px;
+  filter: blur(1.2px);
+  background: linear-gradient(90deg, transparent 8%, rgba(160, 220, 255, 0.34) 30%, rgba(210, 180, 255, 0.32) 55%, transparent 88%);
+  animation-duration: 17s;
+  animation-direction: alternate-reverse;
+  opacity: 0.22;
+}
+@keyframes works-silk {
+  0% {
+    transform: translate3d(-3.2%, 1%, 0) scaleX(0.97);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translate3d(0.4%, -1.2%, 0) scaleX(1.02);
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(3.4%, 0.8%, 0) scaleX(1);
+    opacity: 0.32;
+  }
+}
+/* 微尘粒子：丝带里极细小的星点，缓慢漂浮 + 明灭（单节点多点 radial，无库） */
+.works-glow-dust {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 8% 58%, rgba(255, 220, 250, 0.9) 0 1.1px, transparent 2.4px),
+    radial-gradient(circle at 14% 43%, rgba(190, 220, 255, 0.85) 0 0.9px, transparent 2.2px),
+    radial-gradient(circle at 22% 64%, rgba(255, 255, 255, 0.8) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 29% 37%, rgba(200, 190, 255, 0.8) 0 0.8px, transparent 2px),
+    radial-gradient(circle at 37% 55%, rgba(255, 225, 250, 0.85) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 45% 44%, rgba(170, 205, 255, 0.75) 0 0.9px, transparent 2px),
+    radial-gradient(circle at 53% 63%, rgba(255, 240, 255, 0.8) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 61% 39%, rgba(230, 170, 255, 0.8) 0 0.9px, transparent 2.2px),
+    radial-gradient(circle at 68% 57%, rgba(255, 190, 235, 0.85) 0 1px, transparent 2.4px),
+    radial-gradient(circle at 76% 45%, rgba(255, 255, 255, 0.85) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 83% 60%, rgba(255, 170, 225, 0.8) 0 0.9px, transparent 2.2px),
+    radial-gradient(circle at 91% 47%, rgba(210, 200, 255, 0.8) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 18% 52%, rgba(255, 255, 255, 0.7) 0 0.7px, transparent 1.8px),
+    radial-gradient(circle at 57% 49%, rgba(255, 220, 250, 0.7) 0 0.7px, transparent 1.8px),
+    radial-gradient(circle at 73% 65%, rgba(190, 215, 255, 0.7) 0 0.8px, transparent 1.9px),
+    radial-gradient(circle at 88% 38%, rgba(255, 200, 240, 0.65) 0 0.7px, transparent 1.8px);
+  opacity: 0.5;
+  animation: works-dust 7s ease-in-out infinite alternate;
+}
+@keyframes works-dust {
+  0% {
+    opacity: 0.28;
+    transform: translate3d(-0.8%, 0.6%, 0);
+  }
+  50% {
+    opacity: 0.72;
+    transform: translate3d(0.3%, -0.5%, 0);
+  }
+  100% {
+    opacity: 0.42;
+    transform: translate3d(1%, 0.3%, 0);
+  }
+}
+.works-glow-ptr {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.works-glow-ptr-core {
+  position: absolute;
+  left: -300px;
+  top: -190px;
+  width: 600px;
+  height: 380px;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 150, 225, 0.46) 0%,
+    rgba(172, 122, 255, 0.36) 40%,
+    rgba(100, 150, 255, 0.16) 68%,
+    transparent 100%
+  );
+  filter: blur(20px);
+}
+
+/* 底部进度：一排圆角小方块（单个节点 CSS 平铺，节距由 JS 写成 --sq-pitch 正好铺满）
+   + 成比例渐变高亮胶囊（单个 DOM，被同一套方块遮罩裁出来 → 亮起来的是方块本身） */
+.prog-track {
+  --sq-pitch: 16px;
+  --sq-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12'%3E%3Crect x='0.4' y='1' width='10' height='10' rx='3.6' fill='%23ffffff'/%3E%3C/svg%3E");
+  position: relative;
+  height: 18px;
+  cursor: pointer;
+  /* 长按拖动进度条：横向拖动交给 JS 驱动轮盘，不让浏览器把横向手势判给滚动/返回 */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.prog-halo-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.prog-halo {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(120, 100, 255, 0.55) 0%,
+    rgba(178, 120, 255, 0.75) 38%,
+    rgba(255, 120, 200, 0.85) 68%,
+    rgba(255, 255, 255, 0.95) 100%
+  );
+  filter: blur(9px);
+  opacity: 0.42;
+  will-change: transform, opacity;
+}
+.prog-base {
+  position: absolute;
+  inset: 0;
+  background-image: var(--sq-tile);
+  background-repeat: repeat-x;
+  background-size: var(--sq-pitch) 12px;
+  background-position: 0 50%;
+  opacity: 0.24;
+  transition: opacity 200ms ease;
+}
+.prog-track:hover .prog-base {
+  opacity: 0.34;
+}
+.prog-lit {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  -webkit-mask-image: var(--sq-tile);
+  mask-image: var(--sq-tile);
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  /* --lit-sy 由 JS 按速度/落卡脉冲写 1..1.4：亮起的小方块纵向微微鼓起（底下的暗底方块不动） */
+  -webkit-mask-size: var(--sq-pitch) calc(12px * var(--lit-sy, 1));
+  mask-size: var(--sq-pitch) calc(12px * var(--lit-sy, 1));
+  -webkit-mask-position: 0 50%;
+  mask-position: 0 50%;
+}
+/* 高亮胶囊：宽 = 1/n 段（成比例），滑行时 JS 顺方向 scaleX 拉伸并偏移；
+   横向渐变左暗右亮（靛蓝 → 紫 → 粉 → 白），亮暗层次明显 */
+.prog-pill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 12px;
+  border-radius: 999px;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0) 54%),
+    linear-gradient(
+      90deg,
+      rgba(96, 78, 224, 0.34) 0%,
+      rgba(132, 102, 255, 0.74) 16%,
+      rgba(188, 118, 255, 0.94) 40%,
+      rgba(255, 122, 204, 0.98) 62%,
+      #ffeef9 82%,
+      #ffffff 100%
+    );
+  box-shadow: 0 0 10px rgba(255, 190, 240, 0.35);
+  will-change: transform, filter;
+}
+
+/* 卡下信息切卡入场 + Visit 按钮与轮切换联动的微光 */
+.works-info-in {
+  animation: works-info-in 280ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+@keyframes works-info-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.visit-pulse {
+  opacity: 0;
+  background: radial-gradient(60% 120% at 50% 50%, rgba(214, 200, 255, 0.55), rgba(214, 200, 255, 0) 70%);
+  animation: visit-pulse 560ms ease-out both;
+}
+@keyframes visit-pulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+/* Visit 按钮右上角星芒（对照原视频按钮右上角的小 sparkle）：常亮呼吸，悬停更亮更快 */
+.visit-spark {
+  color: #fff;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.65));
+  animation: visit-spark 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
+  transition: filter 200ms ease;
+}
+.visit-wrap:hover .visit-spark {
+  animation-duration: 1.15s;
+  filter: drop-shadow(0 0 9px rgba(255, 236, 255, 0.95));
+}
+@keyframes visit-spark {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.72) rotate(0deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.08) rotate(26deg);
+  }
+  62% {
+    opacity: 0.95;
+    transform: scale(0.98) rotate(34deg);
+  }
+}
+
+/* Works 卡片扫光：只在 hover / 切卡时跑一次，纯 transform + opacity */
+.work-sheen {
+  background: linear-gradient(
+    104deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.16) 46%,
+    rgba(255, 255, 255, 0.03) 54%,
+    transparent 66%
+  );
+  opacity: 0;
+  transform: translateX(-132%);
+  will-change: transform, opacity;
+}
+@keyframes work-sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-132%);
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(132%);
+  }
+}
+
+/* ScrambleText：乱码字形用伪元素叠在真字（宽度稳定不换行） */
+.sc-ch {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+}
+.sc-ch.is-hidden {
+  visibility: hidden;
+}
+.sc-ch::before {
+  content: attr(data-j);
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, 0.62);
+  opacity: 0;
+  pointer-events: none;
+}
+.sc-ch.is-junk {
+  color: transparent;
+}
+.sc-ch.is-junk::before {
+  opacity: 1;
+}
+/* 落字瞬间：从乱码位置轻轻落定（微上浮 + 淡入 + 一点残光），不是硬切闪现 */
+.sc-ch.is-settle {
+  animation: sc-settle 210ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+@keyframes sc-settle {
+  0% {
+    opacity: 0.42;
+    transform: translateY(0.08em);
+    text-shadow: 0 0 7px rgba(255, 255, 255, 0.5);
+  }
+  55% {
+    opacity: 0.96;
+    text-shadow: 0 0 4px rgba(255, 255, 255, 0.22);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    text-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-scan,
+  .fx-wipe,
+  .fx-ripple,
+  .fx-sheen,
+  .fx-scan-loop,
+  .fx-spot,
+  .work-sheen,
+  .pill-sheen,
+  .lang-menu,
+  .visit-pulse,
+  .name-caret,
+  .caret-blink {
+    animation: none;
+  }
+  .fx-scan,
+  .fx-wipe,
+  .fx-ripple,
+  .fx-sheen,
+  .fx-scan-loop,
+  .work-sheen,
+  .pill-sheen {
+    opacity: 0;
+  }
+  .name-caret,
+  .caret-blink {
+    opacity: 1;
+  }
+  .signature-line path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .view-bg-in,
+  .title-scramble,
+  .contact-glow,
+  .contact-pills .pill::after,
+  .qr-pop,
+  .aurora i,
+  .works-glow-inner,
+  .works-glow-silk i,
+  .works-glow-dust,
+  .mt-grain,
+  .mt-frame-noise,
+  .visit-spark,
+  .sc-ch.is-settle,
+  .works-info-in {
+    animation: none;
+  }
+  .visit-spark {
+    opacity: 0.9;
+  }
+  .contact-pills .pill::after {
+    opacity: 0;
+  }
+}
+
+/* 海洋层的合成层提升：
+   1) 容器带 will-change:transform —— 第一次进 About 时，Chromium 才不会临时把
+      这块 1440×900 的 WebGL 层拆掉重建（实测单帧 50–133ms，多次采样都不稳）；
+   2) canvas 自己再固定一层，避免被父层的 transform 合并后又走软件路径。
+   实测：两条都加上以后，首次进 About 的 rAF 采样 max 16.8ms、>20ms 为 0。 */
+[data-ocean-host] {
+  will-change: transform;
+}
+[data-ocean-host] canvas {
+  will-change: transform;
+  transform: translateZ(0);
+}
+
+/* ---- About 水波交互叠层（N+43）：低分辨率波高场 + 梯度折射扭曲的碎裂焦散网（screen 叠色），
+   不是规则水环、不铺雾不压暗海洋；位于海洋之上、遮罩与文字/面板之下 ---- */
+.ocean-water-layer {
+  mix-blend-mode: screen;
+  pointer-events: none;
+  opacity: 1;
+}
+
+/* ---- 海洋背景的三层遮罩（数值全部来自上面的 CSS 变量） ---- */
+.ocean-dim {
+  background-color: #050f1f;
+  mix-blend-mode: multiply;
+  opacity: var(--ocean-dim);
+}
+
+.ocean-glimmer {
+  background: radial-gradient(
+    120% 85% at 52% 18%,
+    rgb(92 207 198 / var(--ocean-glimmer)),
+    transparent 62%
+  );
+  mix-blend-mode: screen;
+}
+
+.ocean-fade {
+  background: linear-gradient(
+    to bottom,
+    rgb(5 15 31 / var(--ocean-fade-top)) 0%,
+    rgb(5 15 31 / var(--ocean-fade-mid)) 45%,
+    rgb(5 15 31 / var(--ocean-fade-bottom)) 100%
+  );
+}
+
+/* ---- 文字区遮罩：两段 ----
+   1) 正文列（页面中左，About 的 max-w-2xl 所在）压出一个很浅的墨色口袋，保证白字读得清；
+   2) 四周再走一圈极轻的径向渐隐，把画面边缘收住。
+   N+9：两层都调淡（中心叠加约 0.42，之前约 0.60），浅滩/焦散/鱼群保持明亮，
+   不靠厚遮罩压死海洋。 */
+.text-veil {
+  background:
+    radial-gradient(
+      ellipse 44% 54% at 44% 50%,
+      rgb(4 12 24 / 0.18) 0%,
+      rgb(4 12 24 / 0.11) 56%,
+      rgb(4 12 24 / 0.03) 82%,
+      transparent 100%
+    ),
+    radial-gradient(ellipse at 52% 46%, transparent 34%, rgb(5 15 31 / 0.12) 96%);
+}
+
+/* 文字列底下的局部暗场：只压读文字的那一列，浅滩/珊瑚/鱼群在两侧仍然亮。 */
+.reading-scrim {
+  background:
+    radial-gradient(
+      ellipse 54% 52% at 45% 48%,
+      rgb(4 12 24 / 0.30) 0%,
+      rgb(4 12 24 / 0.20) 60%,
+      transparent 90%
+    ),
+    linear-gradient(
+      to right,
+      rgb(4 12 24 / 0.22) 0%,
+      rgb(4 12 24 / 0.16) 54%,
+      rgb(4 12 24 / 0.06) 76%,
+      rgb(4 12 24 / 0) 86%
+    );
+}
+
+/* ---- 行内高亮词（RichText 的 term）----
+   彩色文字 + 同色半透明下划线 + 前置图标。色板共六档，按语义分组，
+   不要在组件里再写死颜色：加新语义就在这里加一档。 */
+.hl {
+  --hl: #8ab4ff;
+  color: var(--hl);
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, var(--hl) 42%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  /* 术语不跨行：图标和词必须一起换行，否则会出现「图标留在上一行」 */
+  white-space: nowrap;
+}
+
+.hl[data-tone='blue'] {
+  --hl: #8ab4ff;
+}
+.hl[data-tone='cyan'] {
+  --hl: #5ccfc6;
+}
+.hl[data-tone='violet'] {
+  --hl: #b3a1ff;
+}
+.hl[data-tone='amber'] {
+  --hl: #f0b45a;
+}
+.hl[data-tone='green'] {
+  --hl: #8ede9f;
+}
+.hl[data-tone='rose'] {
+  --hl: #f87171;
+}
+
+/* 中文排印：高亮词两侧不额外留白，图标与词之间只留最小间距。
+   英文保留 `mr-1.5`（词间本来就有空格，图标空隙不显眼）；
+   中文靠字面紧排，空隙会读成多打了一个空格。 */
+[data-lang='zh'] .hl svg,
+[data-lang='zh'] .hl .hl-avatar {
+  margin-right: 3px;
+}
+
+/* 高亮词前置图标：渲染 20px、加柔和投影，避免被海洋背景纹理吃掉。
+   品牌图标（Windows/Linux/Python/Git/VS Code/NBA）自带经典配色，普通图标跟随 tone。 */
+.hl svg {
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+
+/* 头像图标（READIO blog）：<img> 位图，圆形裁切 + 覆盖填充，与 svg 图标同尺寸同投影。 */
+.hl .hl-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+
+/* ---- 蓝图/测量感标题（BlueprintTitle） ----
+   虚线框只套第一个字母，分两层画：
+   1) .bp-draw 实线，dasharray = 整个周长、offset 从周长回到 0 —— 像笔一样把框「描」出来；
+   2) .bp-dash 虚线量框，描完之后淡入盖在上面（只推 dashoffset 是推不动的，
+      因为虚线本身可见，offset 只挪相位，看起来就是原地抖）。 */
+.bp-draw {
+  stroke-dasharray: var(--bp-len, 0);
+  stroke-dashoffset: var(--bp-len, 0);
+  transition: stroke-dashoffset 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-blueprint='in'] .bp-draw {
+  stroke-dashoffset: 0;
+}
+
+.bp-dash {
+  opacity: 0;
+  transition: opacity 0.25s ease 0.6s;
+}
+
+[data-blueprint='in'] .bp-dash {
+  opacity: 1;
+}
+
+/* 重播前的硬复位：先关掉过渡把状态打回起点，下一帧再打开，动画才会从头走 */
+[data-bp-reset='1'] .bp-draw,
+[data-bp-reset='1'] .bp-dash,
+[data-bp-reset='1'] .bp-text,
+[data-bp-reset='1'] .bp-handle,
+[data-bp-reset='1'] .bp-label {
+  transition: none !important;
+}
+
+.bp-handle {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.4);
+  transition:
+    opacity 0.2s ease 0.5s,
+    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) 0.5s;
+}
+
+[data-blueprint='in'] .bp-handle {
+  opacity: 1;
+  transform: none;
+}
+
+/* 文字最后出现：opacity 0→1 + translateY 8px→0，0.7s 起、0.4s 走完 */
+.bp-text {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.4s ease-out 0.7s,
+    transform 0.4s ease-out 0.7s;
+}
+
+[data-blueprint='in'] .bp-text {
+  opacity: 1;
+  transform: none;
+}
+
+.bp-label {
+  opacity: 0;
+  transition: opacity 0.3s ease 0.08s;
+  white-space: nowrap;
+}
+
+[data-blueprint='in'] .bp-label {
+  opacity: 1;
+}
+
+/* 注意力/性能：系统开了「减少动态效果」就直接给终态，不画动画 */
+@media (prefers-reduced-motion: reduce) {
+  .bp-draw {
+    stroke-dashoffset: 0;
+    stroke-dasharray: none;
+    transition: none;
+  }
+  .bp-dash,
+  .bp-handle,
+  .bp-text,
+  .bp-label {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

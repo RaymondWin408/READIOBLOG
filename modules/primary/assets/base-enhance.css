@@ -1,0 +1,75 @@
+/* ============================================================
+   主基地局部增强样式（只作用于首页，不修改 styles.css）
+   1. 昵称下方一句话介绍 .intro__sign 字号略增
+      原值：font-size: clamp(14px, 1.35vw, 17px)
+      新值：font-size: clamp(15px, 1.45vw, 18px)（约 +1px，不超过 1.15 倍）
+      字体、颜色、字距、外边距全部沿用 styles.css
+   2. 打字机光标与容器最小高度（防布局抖动）
+   3. 两句交替：第二句（中文诗）切回诗体白字衬线样式
+   ============================================================ */
+
+/* ---------- 1. 昵称下文字：字号略增 ---------- */
+.intro__sign {
+  font-size: clamp(15px, 1.45vw, 18px);
+}
+
+/* 打字容器：单行高度锁死（盖住两句的最大行高），逐字变化/两句切换时页面不抖 */
+.intro__sign[data-typewriter] {
+  min-height: 2.1em;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.tw-line {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+/* 第二句（中文）：直接继承英文句的字体、字号与斜度，看起来像同一套排版 */
+.intro__sign[data-typewriter].is-cn .tw-line {
+  font-family: inherit;
+  font-style: italic;
+  letter-spacing: inherit;
+  color: var(--ink);
+  font-size: inherit;
+  transform: none;
+}
+
+/* 光标默认隐藏：JS 未加载 / 减少动态时不出现多余元素 */
+.tw-caret {
+  display: none;
+  width: 1px;
+  height: 1.05em;
+  margin-left: 0.12em;
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.65);
+  vertical-align: baseline;
+  transform: translateY(0.02em);
+}
+
+.intro__sign[data-typewriter].is-typing .tw-caret {
+  display: inline-block;
+  animation: tw-blink 1.05s step-end infinite;
+}
+
+@keyframes tw-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* 减少动态：光标不闪、文字保持完整第一句 */
+@media (prefers-reduced-motion: reduce) {
+  .intro__sign[data-typewriter].is-typing .tw-caret {
+    display: none;
+    animation: none;
+  }
+}
+
+/* 极窄屏：万一折行，也留两行高度，避免跳动 */
+@media (max-width: 420px) {
+  .intro__sign[data-typewriter] {
+    min-height: 2.1em;
+  }
+}

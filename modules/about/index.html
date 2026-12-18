@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="redblue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About · READIO</title>
+<meta name="description" content="关于 READIO：07 年，信息安全在读，AI 与 IoT 方向。Readio，取自读取 IO 的含义。">
+<meta name="theme-color" content="#080910">
+<meta property="og:title" content="About · READIO">
+<meta property="og:description" content="Readio，取自读取 IO 的含义，是数据流入程序的入口。">
+<!-- favicon：与主基地头像同源，原内联 SVG 备份见 backups/favicon.original-snippet.txt -->
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-regular.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/playfair-display@5.0.0/index.css">
+<link rel="stylesheet" href="./styles.css">
+
+<!-- ============================================================
+     迭代十一：回到单面。左边一套唱机，右边一条章节流，
+     右上角留一道彩蛋入口，底部再藏一个同样的入口。
+     本页所有新增样式都写在这里，不改 styles.css。
+     ============================================================ -->
+<style>
+/* ---------- 0. 右上角彩蛋入口：通往隐藏页的那道门 ---------- */
+/* 定位沿用 styles.css 的 .about-label（fixed / top 30 / right clamp），这里只加深交互 */
+.egg-link {
+  color: rgba(200, 212, 242, 0.48);
+  text-decoration: none;
+  padding-bottom: 4px;
+  transition: color 0.42s cubic-bezier(0.25, 1, 0.5, 1), text-shadow 0.42s ease;
+}
+.egg-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 100%;
+  bottom: 2px;
+  height: 1px;
+  background: var(--grad);
+  opacity: 0.9;
+  transition: right 0.62s cubic-bezier(0.25, 1, 0.5, 1);
+}
+.egg-link:hover,
+.egg-link:focus-visible {
+  color: var(--ink);
+  text-shadow: 0 0 16px rgba(176, 107, 255, 0.55);
+  outline: none;
+}
+.egg-link:hover::after,
+.egg-link:focus-visible::after { right: 0; }
+/* ---------- 0b. 章末隐藏入口：淡到几乎看不见，指到才亮 ---------- */
+.gate-link {
+  color: rgba(198, 210, 242, 0.42);
+  transition: color 0.42s cubic-bezier(0.25, 1, 0.5, 1), text-shadow 0.42s ease;
+}
+.gate-link:hover,
+.gate-link:focus-visible {
+  color: var(--ink);
+  text-shadow: 0 0 18px rgba(176, 107, 255, 0.5);
+  outline: none;
+}/* 章末入口的下划线：两端淡出、只在悬停时由中心柔和展开 */
+.chapter__next a.gate-link::after {
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 1px;
+  background: linear-gradient(90deg,
+      rgba(140, 160, 255, 0) 0%,
+      rgba(140, 160, 255, 0.38) 4%,
+      rgba(176, 107, 255, 0.48) 50%,
+      rgba(255, 95, 126, 0.36) 96%,
+      rgba(255, 95, 126, 0) 100%);
+}
+/* ---------- 2. ch-01 的日期强调 ---------- */
+.poem-em {
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: linear-gradient(96deg, #ff9db3 0%, #ff5f7e 34%, #b06bff 68%, #6fa8ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  /* 注意：这里绝对不能再加 filter —— Chrome 下 background-clip:text 和 filter 同时存在时，
+     渐变会整块铺出来变成一条横贯全屏的亮线 */
+  text-shadow: 0 0 22px rgba(255, 95, 126, 0.22);
+}
+/* ---------- 2. ch-01：日期 + 一句话 + 正文，收成一个整体文本块 ---------- */
+.ch-note {
+  display: grid;
+  gap: 0;
+  max-width: 462px;                        /* 桌面端收窄到约 460px，行太长读起来散 */
+  margin-top: 2px;
+}
+.ch-note p { margin: 0; }
+.ch-note__meta {
+  font-family: var(--font-sans);
+  font-size: 12.5px !important;
+  letter-spacing: 0.2em !important;
+  line-height: 1.5;
+  color: var(--text-3);
+  margin-bottom: 7px !important;
+}
+.ch-note__meta .poem-em { letter-spacing: 0.14em; }
+.ch-note__head {
+  font-family: var(--font-serif);
+  font-size: 21px !important;
+  line-height: 1.5 !important;
+  letter-spacing: 0.06em;
+  color: var(--ink) !important;
+  text-wrap: pretty;
+  margin-bottom: 12px !important;
+}
+.ch-note__body {
+  font-family: var(--font-serif);
+  font-size: 15px !important;
+  line-height: 1.8 !important;
+  letter-spacing: 0.03em;
+  color: rgba(212, 218, 238, 0.88) !important;
+  text-wrap: pretty;
+}
+.ch-note__body b { font-weight: 600; }
+@media (max-width: 820px) {
+  .ch-note { max-width: none; }
+  .ch-note__head { font-size: 19.5px !important; }
+  .ch-note__body { font-size: 14.8px !important; line-height: 1.9 !important; }
+}
+@media (max-width: 480px) {
+  .ch-note__meta { font-size: 11.5px !important; letter-spacing: 0.16em !important; }
+  .ch-note__head { font-size: 18px !important; }
+  .ch-note__body { font-size: 14.2px !important; }
+}
+
+/* ---------- 3. 右下角翻页器：磨砂透明胶囊 ---------- */
+.scroll-nav {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(20, 20, 30, 0.35);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+.scroll-nav__hint {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  letter-spacing: 0.5px;
+  pointer-events: none;
+}
+.scroll-nav__btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  outline: none;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+.scroll-nav__btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+.scroll-nav__btn:disabled {
+  opacity: 0.2;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.scroll-nav__btn svg { width: 15px; height: 15px; }
+
+/* ---------- 4. Kali 爱心：微颤 / 跳动 / 解体 ---------- */
+/* 注意：.about-heart 的定位靠 transform: translate(-50%,-50%)，
+   所以所有关键帧都把这个位移写进去，不能只写 scale。 */
+
+@keyframes kaliTremble {
+  0%, 100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  18%      { transform: translate(-49.7%, -50.28%) scale(1.004) rotate(0.16deg); }
+  36%      { transform: translate(-50.26%, -49.72%) scale(1.006) rotate(-0.14deg); }
+  54%      { transform: translate(-49.78%, -50.16%) scale(1.002) rotate(0.1deg); }
+  72%      { transform: translate(-50.18%, -50.3%) scale(1.007) rotate(-0.18deg); }
+  88%      { transform: translate(-50.04%, -49.8%) scale(1.003) rotate(0.08deg); }
+}
+
+@keyframes kaliHop {
+  0%   { transform: translate(-50%, -50%) scale(1); }
+  16%  { transform: translate(-50%, -55.5%) scale(1.02); }
+  33%  { transform: translate(-50%, -50%) scale(0.996); }
+  50%  { transform: translate(-50%, -54%) scale(1.017); }
+  66%  { transform: translate(-50%, -50%) scale(0.997); }
+  82%  { transform: translate(-50%, -52.6%) scale(1.011); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ---------- 彩蛋烟花三阶段：蓄力剧烈跳动 → 放大旋转淡出 ----------
+   对齐 1.0/about.html 的 kaliHopBig / kaliVapor 时间线 */
+@keyframes kaliHopBig {
+  0%   { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  9%   { transform: translate(-50%, -60%) scale(1.03) rotate(0.6deg); }
+  20%  { transform: translate(-50%, -50%) scale(0.99) rotate(0deg); }
+  30%  { transform: translate(-50%, -62%) scale(1.04) rotate(-0.8deg); }
+  41%  { transform: translate(-50%, -50%) scale(0.985) rotate(0deg); }
+  51%  { transform: translate(-50%, -59%) scale(1.035) rotate(0.9deg); }
+  62%  { transform: translate(-50%, -50%) scale(0.99) rotate(0deg); }
+  72%  { transform: translate(-50%, -56%) scale(1.028) rotate(-0.7deg); }
+  82%  { transform: translate(-50%, -50%) scale(0.995) rotate(0deg); }
+  91%  { transform: translate(-50%, -54%) scale(1.02) rotate(0.4deg); }
+  100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+}
+
+@keyframes kaliVapor {
+  0%   { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; filter: blur(0); }
+  45%  { transform: translate(-50%, -52%) scale(1.26) rotate(7deg); opacity: 0.72; filter: blur(0.6px); }
+  100% { transform: translate(-50%, -56%) scale(1.92) rotate(21deg); opacity: 0; filter: blur(4px); }
+}
+
+.about-heart.is-dismantling {
+  animation:
+    kaliHopBig 0.62s cubic-bezier(0.3, 0, 0.4, 1) 1 both,
+    kaliVapor 0.66s cubic-bezier(0.4, 0, 0.2, 1) 0.62s 1 forwards;
+}
+/* 蓄力/化开期间停住心跳缩放，避免和跳动的 transform 抢节奏 */
+.about-heart.is-dismantling .about-heart__beat { animation-play-state: paused; }
+
+/* 翻页时 CD 转一圈：只转封面层，避开 main.js 对 #vinyl 的旋转控制 */
+.vinyl.is-flipping .vinyl__covers {
+  animation: vinylTurn 0.82s cubic-bezier(0.5, 0, 0.2, 1) 1;
+}
+@keyframes vinylTurn {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* ---------- 4c. 爱心心跳：内层容器承载 beat，外层继续 trembling ---------- */
+.about-heart__beat {
+  display: block;
+  width: 100%;
+  transform-origin: 50% 44%;
+  animation: kaliBeat 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+/* 悬停爱心：关掉心跳缩放，只保留粒子流动与发光；移出后平滑恢复心跳 */
+.about-heart__beat.is-ion {
+  animation: none;
+  transform: scale(1);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* 收缩快、舒张慢，带一次较小的二次回弹 —— 不是匀速呼吸 */
+@keyframes kaliBeat {
+  0%   { transform: scale(1); }
+  9%   { transform: scale(1.058); }
+  19%  { transform: scale(0.986); }
+  28%  { transform: scale(1.017); }
+  39%  { transform: scale(0.996); }
+  50%  { transform: scale(1.001); }
+  57%  { transform: scale(1.031); }
+  68%  { transform: scale(0.999); }
+  80%  { transform: scale(1.008); }
+  100% { transform: scale(1); }
+}
+/* ---------- 4e. 右侧正文：羽化神秘黑渐变，压住背后多余的蓝色粒子翅膀 ---------- */
+/* 不使用任何 backdrop-filter / 毛玻璃；纯径向深色渐变，边缘由黑到透自然羽化，
+   只托在右侧正文（标题 + 段落）背后，左侧黑胶与爱心粒子保持通透、边缘锐利。
+   文字本体在更高层，不经过任何滤镜。 */
+.about-wing-shade {
+  position: absolute;
+  left: 44%;
+  top: 24%;
+  width: 36%;
+  height: 40%;
+  z-index: 15;            /* 介于爱心(z-0)与正文(z-20)之间，只托底、不压字 */
+  pointer-events: none;
+  /* 不规则星云暗角：极黑中心彻底吃掉蓝色粒子，边缘靠大范围椭圆渐变 + 大半径模糊自然晕开 */
+  border-radius: 50% 40% 60% 30% / 40% 50% 30% 60%;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 42%,
+      rgba(5, 5, 10, 0.98) 0%,
+      rgba(5, 5, 10, 0.60) 38%,
+      rgba(5, 5, 10, 0.18) 62%,
+      transparent 78%);
+  filter: blur(28px);
+}
+
+/* ---------- 6. 底部进度条：一条连续细线 ---------- */
+/* 只作用在 About 页，其它页面的进度条维持原样 */
+.page-about .read-progress {
+  height: 1px;
+  background:
+    linear-gradient(90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.12) 22%,
+      rgba(255, 255, 255, 0.12) 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .about-heart__beat { animation: none; }
+}
+
+/* ---------- 5. 窄屏：唱机在上、内容在下 ---------- */
+@media (max-width: 900px) {
+  .page-about .about__scroll { grid-column: 1; grid-row: 2; }
+  .scroll-nav { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-heart.is-trembling,
+  .about-heart.is-jumping { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
+}
+
+/* ---------- 4f. 彩蛋烟花：点击入口后全屏叠加一层粒子，炸完跳 journey ---------- */
+.egg-burst {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 60;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 1;
+  transition: opacity 0.25s linear;
+}
+.egg-burst.is-off { opacity: 0; visibility: hidden; }
+/* 触发后的入口：禁止再点，也避免 hover 仍像可点 */
+.egg-link.is-leaving,
+.gate-link.is-leaving {
+  pointer-events: none;
+  opacity: 0.55;
+}
+</style>
+
+<script>document.documentElement.classList.add("js");</script>
+</head>
+<body class="page-about">
+<a class="skip-link" href="#main">跳到正文</a>
+
+<div class="bg" aria-hidden="true">
+  <div class="bg__photo">
+    <img src="./assets/img/hero-1600.jpg"
+         srcset="./assets/img/hero-640.jpg 640w, ./assets/img/hero-960.jpg 960w, ./assets/img/hero-1600.jpg 1600w"
+         sizes="100vw" width="1600" height="900" alt="" decoding="async">
+  </div>
+  <div class="bg__veil"></div>
+  <div class="bg__kali">
+    <div class="kali-halo"></div>
+    <div class="kali-dragon kali-dragon--l" aria-hidden="true"></div>
+    <div class="kali-dragon kali-dragon--r" aria-hidden="true"></div>
+  </div>
+  
+  <div class="bg__dragon"></div>
+  <canvas class="bg__particles"></canvas>
+  <div class="bg__grain"></div>
+</div>
+
+<a class="about-brand" href="../" aria-label="返回 READIO 首页">READIO</a>
+
+<!-- 右上角：彩蛋入口（不声张，但一直都在） -->
+<a class="about-label egg-link" href="./journey.html" aria-label="通往隐藏页的彩蛋">✨ To B 有彩蛋 →</a>
+
+<main id="main">
+
+<div class="about">
+
+  <!-- 爱心背景层：两条 Kali 粒子化后合成，固定在全屏最底层（文字永远在上） -->
+  <div class="about-heart" aria-hidden="true">
+    <span class="about-heart__beat">
+      <canvas class="about-heart__canvas" width="900" height="780" data-heart></canvas>
+    </span>
+  </div>
+
+  <!-- 右侧正文 × 爱心蓝翼交界处：一层羽化的神秘黑渐变，压住多余的蓝色翅膀，让文字清晰；左侧黑胶与粒子保持通透锐利 -->
+  <div class="about-wing-shade" aria-hidden="true"></div>
+
+  <!-- 左：唱机。无中心孔，封面完整覆盖，盘面持续转动 -->
+  <div class="about__vinyl" aria-hidden="true">
+
+    <div class="vinyl-tilt" id="vinylTilt">
+      <div class="vinyl" id="vinyl">
+        <span class="vinyl__grooves"></span>
+        <div class="vinyl__covers" id="vinylCovers">
+          <img class="vinyl__cover is-active" src="./assets/cd_images/disc-1.jpg" width="900" height="900" alt="" loading="eager" decoding="async">
+          <img class="vinyl__cover" src="./assets/cd_images/disc-2.jpg" width="900" height="900" alt="" loading="lazy" decoding="async">
+          <img class="vinyl__cover" src="./assets/cd_images/disc-3.jpg" width="900" height="900" alt="" loading="lazy" decoding="async">
+          <img class="vinyl__cover" src="./assets/cd_images/disc-4.jpg" width="900" height="900" alt="" loading="lazy" decoding="async">
+          <img class="vinyl__cover" src="./assets/cd_images/disc-5.jpg" width="900" height="900" alt="" loading="lazy" decoding="async">
+        </div>
+        <span class="vinyl__rim"></span>
+      </div>
+      <!-- 固定高光：挂在自转层之外，黑胶转动时光影始终停在左上，不跟着转 -->
+      <span class="vinyl__gloss" aria-hidden="true"></span>
+    </div>
+  </div>
+
+  <!-- 章节索引：只显示 上一项 / 当前项 / 下一项，JS 里无限循环更新 -->
+  <nav class="about-toc" aria-label="章节目录">
+    <a class="about-toc__item" href="#ch-07" data-slot="prev" data-ch="6"><span class="about-toc__num">07</span><span class="about-toc__title">联系方式</span></a>
+    <a class="about-toc__item is-active" href="#ch-01" data-slot="cur" data-ch="0"><span class="about-toc__num">01</span><span class="about-toc__title">碎碎念</span></a>
+    <a class="about-toc__item" href="#ch-02" data-slot="next" data-ch="1"><span class="about-toc__num">02</span><span class="about-toc__title">关于我</span></a>
+  </nav>
+
+  <!-- 右：内容区。章节 = 一屏一段，滚轮切换 -->
+  <div class="about__scroll" id="aboutScroll">
+
+    <section class="chapter" id="ch-01" data-num="01" data-title="碎碎念">
+      <h2 class="chapter__title">碎碎念</h2>
+      <div class="chapter__rule"></div>
+      <div class="ch-note">
+        <p class="ch-note__head"><b class="poem-em">2026-12-07, 22.30</b>，<b>重构了关于这个页面</b></p>
+        <p class="ch-note__body">在大模型爆发的时代，代码走向了平权——无论是否懂编程，人人皆可打造一片属于自己的数字花园。</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="ch-02" data-num="02" data-title="关于我">
+      <h2 class="chapter__title">关于我</h2>
+      <div class="chapter__rule"></div>
+      <p>07 年，本科在读，信息安全专业，至于未来发展方向嘛，<strong>探索ing</strong></p>
+      <p>一个阳光开朗并且热爱生活的 <strong>三无青年</strong><br>（没车没房没存款）</p>
+      <p>一个什么都想学且拥有9点努力，可惜没有1点天赋的常人</p>
+      <p>一个努力敲代码，为了能够在以后过上普通日子的普通人</p>
+    </section>
+
+    <section class="chapter" id="ch-03" data-num="03" data-title="Readio">
+      <h2 class="chapter__title">Readio</h2>
+      <div class="chapter__rule"></div>
+      <p>Readio，是 <strong>Read</strong> 与 <strong>IO</strong> 的交叠。</p>
+      <p><strong>IO</strong> 是数字世界的法则：小到一次读写的来回，大到万物互联的信息流转，有入方有出，有来必有往 —— 这既是能量守恒，也是因果循环。而 <strong>Read</strong> 则为一种人生态度：愿意慢下来，把一段话读完、读透。它比走马观花更入心，比浮光掠影更真实。</p>
+      <p>万物皆有来处，亦有去向；知来处，方有去向。</p>
+      <p>而这宏大叙事的背后，只是一条名为 <strong>瑞德摩尔</strong> 的小吃街。</p>
+    </section>
+
+    <section class="chapter" id="ch-04" data-num="04" data-title="爱好">
+      <h2 class="chapter__title">爱好</h2>
+      <div class="chapter__rule"></div>
+      <ul class="chapter__list">
+        <li>篮球（hh，希望早日能够扣篮）</li>
+        <li>偶尔打游戏，经常听歌</li>
+        <li>折腾博客以及一些开源项目</li>
+        <li>研究病毒、网络安全相关项目</li>
+        <li>看些杂七杂八的书籍</li>
+      </ul>
+    </section>
+
+    <section class="chapter" id="ch-05" data-num="05" data-title="目前规划">
+      <h2 class="chapter__title">目前规划</h2>
+      <div class="chapter__rule"></div>
+      <p class="chapter__lead chapter__lead--muted">好好沉淀，考个小研</p>
+    </section>
+
+    <section class="chapter" id="ch-06" data-num="06" data-title="网站">
+      <h2 class="chapter__title">网站</h2>
+      <div class="chapter__rule"></div>
+      <p>冲浪时看了大佬们的<strong>blog</strong>，不由心生向往，大抵是心血来潮罢，机缘巧合之下便也搭了一处，用来承载生活中的种种</p>
+      <p>详细故事可点击此篇文章：<a class="text-link" href="javascript:void(0)">我和我的个人博客（文笔很烂，勿Q）</a></p>
+      <p>博客变迁：<a class="text-link" href="javascript:void(0)">博客变迁史</a></p>
+    </section>
+
+    <section class="chapter" id="ch-07" data-num="07" data-title="联系方式">
+      <h2 class="chapter__title">联系方式</h2>
+      <div class="chapter__rule"></div>
+      <p class="chapter__lead"><b>如果是有搭建问题，请仔细观看美化文档问答区、B站教程和摸鱼群~</b></p>
+      <ul class="contact-list">
+        <li><span class="contact-list__label">摸鱼群：</span><span class="contact-list__val">688329809</span></li>
+        <li><span class="contact-list__label">邮箱：</span><span class="contact-list__val">3761512185@qq.com</span></li>
+        <li><span class="contact-list__label">B站：</span><span class="contact-list__val">xiaoR</span></li>
+        <li><span class="contact-list__label">GitHub：</span><span class="contact-list__val">ray</span></li>
+      </ul>
+      <p class="chapter__closing"><b>希望每天都不要虚度</b></p>
+      <p class="chapter__next"><a class="gate-link" href="./journey.html">猜猜这里有什么</a></p>
+    </section>
+
+  </div>
+
+  </div><!-- /.about -->
+
+</main>
+
+<!-- 彩蛋烟花：独立全屏 canvas，点击入口后在此炸开，结束即跳 journey.html -->
+<canvas class="egg-burst is-off" id="eggBurst" aria-hidden="true"></canvas>
+
+<!-- 右下角：滚动 / 方向键 -->
+<div class="scroll-nav">
+  <span class="scroll-nav__hint">滚动 / 方向键</span>
+  <button class="scroll-nav__btn" type="button" data-scroll="prev" aria-label="上一段">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+  </button>
+  <button class="scroll-nav__btn" type="button" data-scroll="next" aria-label="下一段">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+  </button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.0/dist/gsap.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.0/dist/ScrollTrigger.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.min.js" defer></script>
+<script src="./assets/ion/kali-ion.js" defer></script>
+<script src="./main.js" defer></script>
+
+<!-- 章节切换跳心 + 彩蛋烟花（合并到一个脚本，保证入口点击过渡可靠执行） -->
+<script>
+(function () {
+  var heart = document.querySelector(".about-heart");
+  var timer = 0;
+
+  /* ---------- 章节切换时让爱心跳一下（原逻辑） ---------- */
+  function hop() {
+    if (!heart) return;
+    heart.classList.remove("is-trembling", "is-jumping");
+    void heart.offsetWidth;               /* 强制重排，同名动画才会重播 */
+    heart.classList.add("is-jumping");
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      heart.classList.remove("is-jumping");
+      heart.classList.add("is-trembling");
+    }, 700);
+  }
+
+  if (heart) {
+    heart.classList.add("is-trembling");
+    /* main.js 切章节时会派发 about:chapter */
+    window.addEventListener("about:chapter", hop);
+  }
+
+  /* ---------- 彩蛋烟花：点击入口后先炸开，再跳 journey ---------- */
+  var leaving = false;
+  var navigated = false;
+  var raf = 0;
+  var burst = null;
+  var bctx = null;
+  var B = { parts: [], flash: -1, last: 0, dpr: Math.min(2, window.devicePixelRatio || 1) };
+
+  function goJourney() {
+    if (navigated) return;
+    navigated = true;
+    window.location.href = "./journey.html";
+  }
+
+  function resetBurst() {
+    B.parts.length = 0;
+    B.flash = -1;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (bctx && burst) {
+      bctx.setTransform(1, 0, 0, 1, 0, 0);
+      bctx.clearRect(0, 0, burst.width, burst.height);
+      burst.classList.add("is-off");
+    }
+  }
+
+  /* 借鉴 1.0/about.html 的「爱心解体→粒子熵增」：
+     从 [data-heart] 画布取红蓝像素，向四周炸开，带发光拖尾 + 冲击波 */
+  function fireBurst() {
+    burst = document.getElementById("eggBurst");
+    bctx = burst && burst.getContext("2d");
+    if (!burst || !bctx) return false;
+    var src = document.querySelector("[data-heart]");
+    if (!src) return false;
+    var rect = src.getBoundingClientRect();
+    if (!rect.width) return false;
+
+    var sw = src.width, sh = src.height;
+    var data;
+    try { data = src.getContext("2d").getImageData(0, 0, sw, sh).data; }
+    catch (err) { return false; }
+
+    var mob = window.innerWidth < 900;
+    var cap = mob ? 430 : 1100;
+    var step = mob ? 5 : 3;
+    var pool = [];
+    for (var y = 0; y < sh; y += step) {
+      for (var x = 0; x < sw; x += step) {
+        var a = data[((y * sw + x) << 2) + 3];
+        if (a > 36) pool.push(x, y, a);
+      }
+    }
+    var n = Math.min(cap, pool.length / 3);
+    if (!n) return false;
+
+    var vw = window.innerWidth, vh = window.innerHeight;
+    B.vw = vw; B.vh = vh;
+    burst.width = Math.round(vw * B.dpr);
+    burst.height = Math.round(vh * B.dpr);
+    bctx.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
+    bctx.clearRect(0, 0, vw, vh);
+    burst.classList.remove("is-off");
+
+    var kx = rect.width / sw, ky = rect.height / sh;
+    var hcx = rect.left + rect.width / 2, hcy = rect.top + rect.height * 0.46;
+    B.parts.length = 0;
+
+    for (var i = 0; i < n; i++) {
+      var j = Math.floor(Math.random() * (pool.length / 3)) * 3;
+      var px = pool[j], py = pool[j + 1], pa = pool[j + 2];
+      var ox = px * kx + rect.left, oy = py * ky + rect.top;
+      var dx = ox - hcx, dy = oy - hcy;
+      var d = Math.sqrt(dx * dx + dy * dy) || 1;
+      var sp = (118 + Math.random() * 300) * (0.5 + 0.95 * Math.min(1, d / 260));
+      var ang = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.9;
+      var k = ((py * sw + px) << 2);
+      var pr = Math.min(255, Math.round(data[k] * 1.25));
+      var pg = Math.min(255, Math.round(data[k + 1] * 1.25));
+      var pb = Math.min(255, Math.round(data[k + 2] * 1.25));
+      B.parts.push({
+        x: ox, y: oy,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp - 26,
+        r: 1.1 + Math.random() * 1.6,
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 6,
+        life: 0,
+        max: 1.5 + Math.random() * 0.85,
+        css: "rgba(" + pr + "," + pg + "," + pb + ",",
+        pr: pr, pg: pg, pb: pb,
+        a0: 0.72 + Math.min(0.28, pa / 255)
+      });
+    }
+
+    B.last = 0;
+    B.ox = hcx; B.oy = hcy; B.flash = 0;
+    if (raf) cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(frame);
+    return true;
+  }
+
+  function frame(now) {
+    raf = 0;
+    var dt = B.last ? Math.min(0.05, (now - B.last) / 1000) : 0.016;
+    B.last = now;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var ps = B.parts, alive = 0;
+
+    bctx.setTransform(B.dpr, 0, 0, B.dpr, 0, 0);
+    bctx.clearRect(0, 0, vw, vh);
+    bctx.globalCompositeOperation = "lighter";
+    bctx.lineCap = "round";
+
+    if (B.flash >= 0 && B.flash < 0.45) {
+      var kf = B.flash / 0.45;
+      var rr = 36 + 470 * (1 - Math.pow(1 - kf, 2));
+      var rg = bctx.createRadialGradient(B.ox, B.oy, rr * 0.55, B.ox, B.oy, rr);
+      rg.addColorStop(0, "rgba(120,180,255,0)");
+      rg.addColorStop(0.55, "rgba(176,140,255," + (0.42 * (1 - kf)).toFixed(3) + ")");
+      rg.addColorStop(0.82, "rgba(255,130,160," + (0.3 * (1 - kf)).toFixed(3) + ")");
+      rg.addColorStop(1, "rgba(255,120,150,0)");
+      bctx.fillStyle = rg;
+      bctx.fillRect(B.ox - rr - 4, B.oy - rr - 4, rr * 2 + 8, rr * 2 + 8);
+      B.flash += dt;
+    } else if (B.flash >= 0.45) {
+      B.flash = -1;
+    }
+
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i];
+      p.life += dt;
+      if (p.life >= p.max) continue;
+      alive++;
+      var u = p.life / p.max;
+      p.vx *= 0.982; p.vy *= 0.982;
+      p.vy -= 5 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+
+      var fade = u < 0.12 ? u / 0.12 : 1 - (u - 0.12) / 0.88;
+      var alpha = p.a0 * Math.max(0, fade) * (0.5 + 0.5 * (1 - u));
+      var sz = p.r * (1 - u * 0.55);
+
+      bctx.strokeStyle = p.css + (alpha * 0.55).toFixed(3) + ")";
+      bctx.lineWidth = sz * 1.1;
+      bctx.beginPath();
+      bctx.moveTo(p.x - p.vx * 0.014, p.y - p.vy * 0.014);
+      bctx.lineTo(p.x, p.y);
+      bctx.stroke();
+
+      bctx.fillStyle = p.css + alpha.toFixed(3) + ")";
+      bctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+    }
+
+    if (alive > 0) {
+      raf = requestAnimationFrame(frame);
+    } else {
+      resetBurst();
+      if (leaving) goJourney();
+    }
+  }
+
+  /* 抓取正在飞散的粒子快照：亮度高的优先，最多 600 个，写入 sessionStorage 供 journey 续播 */
+  function snapshotBurst() {
+    try {
+      var cap = 600;
+      var vw = B.vw || window.innerWidth;
+      var vh = B.vh || window.innerHeight;
+      var ox = B.ox, oy = B.oy;
+      var list = B.parts.slice();
+      list.sort(function (a, b) { return (b.a0 || 0) - (a.a0 || 0); });
+      if (list.length > cap) list = list.slice(0, cap);
+
+      var out = [];
+      for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        out.push({
+          nx: +((p.x - ox) / vw).toFixed(5),
+          ny: +((p.y - oy) / vh).toFixed(5),
+          nvx: +(p.vx / vw).toFixed(5),
+          nvy: +(p.vy / vh).toFixed(5),
+          nr: +(p.r / vw).toFixed(5),
+          pr: p.pr, pg: p.pg, pb: p.pb,
+          a0: +p.a0.toFixed(3),
+          life: +p.life.toFixed(3),
+          max: +p.max.toFixed(3)
+        });
+      }
+
+      sessionStorage.setItem("readio_about_burst_v1", JSON.stringify({
+        v: 1,
+        t: Date.now(),
+        cxr: +(ox / vw).toFixed(5),
+        cyr: +(oy / vh).toFixed(5),
+        parts: out
+      }));
+    } catch (err) {}
+  }
+
+  window.triggerEasterEgg = function () {
+    if (leaving) return false;
+    leaving = true;
+    clearTimeout(timer);                   /* 取消可能残留的章节跳心恢复计时器，避免干扰三阶段 */
+
+    var links = document.querySelectorAll(".egg-link, .gate-link");
+    for (var i = 0; i < links.length; i++) {
+      links[i].classList.add("is-leaving");
+      links[i].setAttribute("aria-disabled", "true");
+    }
+
+    /* 三阶段序列：
+       0–0.62s  Kali 爱心剧烈跳动蓄力（kaliHopBig）
+       0.62s 起 爱心放大旋转淡出（kaliVapor）+ 粒子烟花炸开
+       之后      粒子逐步衰减消散，全部结束后才跳 journey */
+    if (heart) {
+      heart.classList.remove("is-trembling", "is-jumping", "is-dismantling");
+      void heart.offsetWidth;               /* 强制重排，保证同名动画能重播 */
+      heart.classList.add("is-dismantling");
+    }
+
+    /* 等蓄力跳完（620ms）再散开，对齐 1.0 的 entropySchedule */
+    setTimeout(function () {
+      var started = fireBurst();
+      if (!started) {
+        /* 没有采到粒子或 canvas 异常时，短延迟后照常跳转 */
+        setTimeout(goJourney, 260);
+      } else {
+        /* 炸开约 120ms 后抓取正在飞散的粒子快照，并立即切到 journey 续播 */
+        setTimeout(function () {
+          snapshotBurst();
+          goJourney();
+        }, 120);
+      }
+    }, 620);
+
+    return false;
+  };
+
+  document.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest(".egg-link, .gate-link") : null;
+    if (!t) return;
+    e.preventDefault();
+    window.triggerEasterEgg();
+  });
+})();
+</script>
+</body>
+</html>

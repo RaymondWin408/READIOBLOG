@@ -1,0 +1,17 @@
+{
+  "name": "readioblog",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "READIO 聚合站：PrimaryBase（/）+ About（/about/）+ Garden（/garden/）+ Blog 占位（/blog/）",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:no-garden": "node scripts/build.mjs --skip-garden",
+    "preview": "node scripts/serve.mjs",
+    "garden:install": "npm --prefix modules/garden ci",
+    "garden:dev": "npm --prefix modules/garden run dev"
+  }
+}
